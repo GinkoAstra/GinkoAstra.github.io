@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import InteractiveFrames from "../../components/InteractiveFrames.astro";
 import { getCollection, render } from "astro:content";
 import { CATEGORY } from "../../config/site";
 import "katex/dist/katex.min.css";
@@ -13,6 +14,7 @@ const { post } = Astro.props;
 const { Content } = await render(post);
 const d = post.data;
 const c = CATEGORY[d.category];
+const inlineInteractive = d.interactive && Boolean(post.body?.includes(":::interactive"));
 
 const siblings = (await getCollection("posts", ({ data }) => data.category === d.category)).sort(
   (a, b) => b.data.date.localeCompare(a.data.date)
@@ -46,10 +48,65 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <div class="post-body frame">
       <span class="cb"></span>
       <Content />
+      <InteractiveFrames />
     </div>
+    {
+      d.interactive && !inlineInteractive && (
+        <section class="interactive-panel">
+          <div class="interactive-head">
+            <span>INTERACTIVE / {post.id}</span>
+            <a href={`${base}/interactive/${post.id}.html`} target="_blank" rel="noopener">
+              全屏打开 ▸
+            </a>
+          </div>
+          <iframe
+            class="interactive-frame"
+            src={`${base}/interactive/${post.id}.html`}
+            title={`${d.title} · 交互版`}
+            loading="lazy"
+          />
+        </section>
+      )
+    }
     <nav class="post-nav">
       {prev ? <a href={`${base}/post/${prev.id}`}>◂ {prev.data.title}</a> : <span></span>}
       {next ? <a href={`${base}/post/${next.id}`}>{next.data.title} ▸</a> : <span></span>}
     </nav>
   </article>
 </BaseLayout>
+
+<style>
+  .interactive-panel {
+    margin: 2.5rem 0 1rem;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+  .interactive-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+  }
+  .interactive-head a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .interactive-frame {
+    display: block;
+    width: 100%;
+    height: 900px;
+    border: 0;
+    background: var(--bg-2);
+  }
+  @media (max-width: 720px) {
+    .interactive-frame {
+      height: 640px;
+    }
+  }
+</style>

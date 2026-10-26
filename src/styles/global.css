@@ -549,6 +549,9 @@ body.is-home .container {
   border-collapse: collapse;
   margin: 1.2em 0;
   width: 100%;
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
   font-size: 14px;
 }
 .post-body th, .post-body td { border: 1px solid var(--line-strong); padding: 8px 12px; }
@@ -580,6 +583,37 @@ body.is-home .container {
 
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .katex { font-size: 1.04em; }
+
+/* ---------- inline interactive embed ---------- */
+.post-interactive {
+  margin: 2.2em 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.post-interactive-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.post-interactive-head a { color: var(--accent); }
+.post-interactive-head a:hover { text-decoration: none; }
+.post-interactive-frame {
+  display: block;
+  width: 100%;
+  height: 900px;
+  border: 0;
+  background: #fafaf8;
+}
+@media (max-width: 720px) {
+  .post-interactive-frame { height: 640px; }
+}
 
 .post-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
 .post-nav a {

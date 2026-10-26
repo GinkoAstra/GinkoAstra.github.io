@@ -1,7 +1,6 @@
 import { defineConfig } from "astro/config";
-import { unified } from "@astrojs/markdown-remark";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
+import { processor, shikiConfig } from "./markdown.config.mjs";
+import { reviewApi } from "./review/vite-plugin.mjs";
 
 // 部署目标由环境变量决定:
 //  - 用户页  <user>.github.io      → 默认即可(SITE_URL 可改)
@@ -11,10 +10,11 @@ export default defineConfig({
   base: process.env.BASE_PATH || "/",
   trailingSlash: "ignore",
   markdown: {
-    processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }),
-    shikiConfig: { theme: "github-dark-default" },
+    processor,
+    shikiConfig,
   },
   vite: {
+    plugins: [reviewApi()],
     build: {
       // 最大单 chunk 即 three(548K,仅首页加载),属刻意保留
       chunkSizeWarningLimit: 600,

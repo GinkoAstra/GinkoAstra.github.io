@@ -1,0 +1,60 @@
+<script>
+  const watched = new WeakSet<Document>();
+
+  // 指定块时只保留该块，其余顶层节点（标题、其它卡片）隐藏
+  const isolate = (frame: HTMLIFrameElement, doc: Document) => {
+    const block = frame.dataset.block;
+    if (!block) return;
+    const target = doc.getElementById(block);
+    if (!target) return;
+    for (const child of Array.from(doc.body.children)) {
+      if (child === target || child.tagName === "SCRIPT" || child.tagName === "STYLE") continue;
+      child.style.display = "none";
+    }
+    doc.body.style.padding = "14px";
+    doc.body.style.background = "transparent";
+    target.style.margin = "0";
+    target.style.border = "0";
+    target.style.boxShadow = "none";
+    target.style.background = "transparent";
+  };
+
+  const fit = (frame: HTMLIFrameElement) => {
+    const doc = frame.contentDocument;
+    if (!doc?.body) return;
+    const height = Math.ceil(doc.body.getBoundingClientRect().height);
+    if (height > 0) frame.style.height = `${height + 2}px`;
+  };
+
+  const watch = (frame: HTMLIFrameElement) => {
+    const doc = frame.contentDocument;
+    // 懒加载期间 document 会先停在 about:blank，等真实页面到达再绑定
+    if (!doc?.body || doc.URL === "about:blank") return;
+    isolate(frame, doc);
+    fit(frame);
+    if (watched.has(doc)) return;
+    watched.add(doc);
+    for (const type of ["input", "change", "click"] as const) {
+      doc.addEventListener(type, () => fit(frame), { passive: true });
+    }
+    new MutationObserver(() => fit(frame)).observe(doc.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    doc.fonts?.ready.then(() => fit(frame));
+  };
+
+  const init = () => {
+    document.querySelectorAll<HTMLIFrameElement>("iframe.post-interactive-frame").forEach((frame) => {
+      if (frame.dataset.bound) return;
+      frame.dataset.bound = "1";
+      frame.addEventListener("load", () => watch(frame));
+      if (frame.contentDocument?.readyState === "complete") watch(frame);
+    });
+  };
+
+  init();
+  window.addEventListener("load", init);
+</script>

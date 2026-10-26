@@ -7,7 +7,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "review:import": "node scripts/review-import.mjs",
+    "review": "node scripts/review-cli.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.3",

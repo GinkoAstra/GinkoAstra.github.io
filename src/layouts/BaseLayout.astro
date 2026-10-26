@@ -20,7 +20,10 @@ const year = new Date().getFullYear();
 const catLine = Object.values(CATEGORY).map((c) => c.label).join(" · ");
 
 const path = Astro.url.pathname.replace(import.meta.env.BASE_URL, "/").replace(/^\//, "").replace(/\/$/, "");
-const activeKey = active ?? (path === "" ? "home" : NAV.find((n) => n.route && path.startsWith(n.route))?.key ?? "");
+const navItems = import.meta.env.DEV
+  ? [...NAV, { key: "review", route: "review", label: "评审台", idx: "DEV" }]
+  : NAV;
+const activeKey = active ?? (path === "" ? "home" : navItems.find((n) => n.route && path.startsWith(n.route))?.key ?? "");
 const favicon = import.meta.env.BASE_URL + "favicon.png";
 ---
 
@@ -48,7 +51,7 @@ const favicon = import.meta.env.BASE_URL + "favicon.png";
       </a>
       <nav class="nav" id="nav">
         {
-          NAV.map((n) => (
+          navItems.map((n) => (
             <a
               href={import.meta.env.BASE_URL + n.route}
               class:list={[{ active: n.key === activeKey }]}

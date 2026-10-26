@@ -1,0 +1,905 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import InteractiveFrames from "../../components/InteractiveFrames.astro";
+import "katex/dist/katex.min.css";
+import { loadArticlePage, loadHub } from "../../lib/review";
+import { STATE_LABEL } from "../../../review/core.mjs";
+
+export async function getStaticPaths() {
+  if (!import.meta.env.DEV) return [];
+  const { channels } = await loadHub();
+  return [
+    { params: { path: undefined }, props: { mode: "hub" } },
+    ...channels.map((c) => ({
+      params: { path: c.slug },
+      props: { mode: "article", slug: c.slug },
+    })),
+  ];
+}
+
+const { mode, slug } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const apiBase = base;
+const hub = mode === "hub" ? await loadHub() : null;
+const page = mode === "article" ? await loadArticlePage(slug) : null;
+const label = (state: string) => STATE_LABEL[state] ?? state;
+const runLabel = (state: string) =>
+  ({ starting: "启动中", running: "运行中", done: "已完成", failed: "失败", lost: "已失联" } as Record<string, string>)[
+    state
+  ] ?? state;
+const runActive = (state?: string) => state === "starting" || state === "running";
+const stateOrder = ["pending", "reviewing", "changes_requested", "approved", "merged"];
+const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
+---
+
+<BaseLayout title={mode === "hub" ? "评审台" : `${page?.frontmatter.title ?? "评审"} — 评审台`}>
+  {
+    mode === "hub" && hub && (
+      <section class="review-hub">
+        <header class="hub-head">
+          <div>
+            <p class="eyebrow">REVIEW CONSOLE / LOCAL ONLY</p>
+            <h1>文章评审台</h1>
+            <p class="hub-sub">
+              {hub.channels.length} 个通道 · {hub.stats.unresolved} 条未解决反馈 · 分支按需创建
+            </p>
+          </div>
+          <div class="hub-stats">
+            {stateOrder.map((s) => (
+              <span class={`chip state-${s}`}>{label(s)} {hub.stats[s] ?? 0}</span>
+            ))}
+          </div>
+        </header>
+
+        <div class="hub-tools">
+          <input id="reviewFilter" type="search" placeholder="按标题 / 项目 / 状态筛选…" />
+          <span id="reviewCount">{hub.channels.length} / {hub.channels.length}</span>
+        </div>
+
+        <div class="hub-grid" id="reviewGrid">
+          {hub.channels.map((c) => (
+            <a
+              class="review-card"
+              href={`${base}/review/${c.slug}`}
+              data-search={`${c.title} ${c.project} ${c.slug} ${label(c.state)}`}
+            >
+              <div class="rc-top">
+                <span class="proj">{c.project}</span>
+                <span class={`chip state-${c.state}`}>{label(c.state)}</span>
+              </div>
+              <h2>{c.title}</h2>
+              <p>{c.summary}</p>
+              <div class="rc-meta">
+                <span>{c.slug}</span>
+                <span class={c.unresolved ? "warn" : ""}>未解决 {c.unresolved}</span>
+                <span>{c.opened ? "分支已建" : "未建分支"}</span>
+                {c.dirty && <span class="warn">有未提交改动</span>}
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    mode === "article" && page && (
+      <section class="review-article">
+        <nav class="crumbs">
+          <a href={`${base}/review`}>← 评审台</a>
+          <span class="branch">{page.status.branch}</span>
+          <span class={`chip state-${page.status.state}`}>{label(page.status.state)}</span>
+          <span class="src-tag">{page.fromWorktree ? "分支稿" : "源稿（未建分支）"}</span>
+        </nav>
+
+        <header class="review-head">
+          <p class="eyebrow">{page.status.project} / {page.status.slug}</p>
+          <h1>{page.frontmatter.title}</h1>
+          <p class="review-summary">{page.frontmatter.summary}</p>
+          <div class="review-actions">
+            {!page.status.opened && (
+              <button class="btn primary" data-open>开始评审（建分支）</button>
+            )}
+            <button class="btn" data-state="changes_requested">标记待改</button>
+            <button class="btn primary" data-state="approved">批准</button>
+            {page.status.opened && page.status.state !== "merged" && page.status.state !== "published" && (
+              <button
+                class="btn"
+                id="finishBtn"
+                data-count={page.status.unresolved}
+                data-run={page.run?.status ?? ""}
+                disabled={runActive(page.run?.status)}
+              >
+                {runActive(page.run?.status)
+                  ? "Agent 运行中…"
+                  : `完成评审 · 交给 Agent${page.status.unresolved ? `（${page.status.unresolved}）` : ""}`}
+              </button>
+            )}
+            <span class="save-note" id="saveNote">Ctrl/⌘+S 保存到分支</span>
+          </div>
+          {page.run && (
+            <div
+              class:list={["notice", page.run.status === "done" ? "ok" : "", ["failed", "lost"].includes(page.run.status) ? "bad" : ""]}
+              id="runNotice"
+              data-status={page.run.status}
+            >
+              Agent {runLabel(page.run.status)}
+              {page.run.commit ? ` · commit ${page.run.commit}` : ""}
+              {page.run.feedbackIds?.length ? ` · ${page.run.feedbackIds.length} 条反馈` : ""}
+              {page.runLog && (
+                <details>
+                  <summary>运行日志</summary>
+                  <pre class="run-log">{page.runLog}</pre>
+                </details>
+              )}
+            </div>
+          )}
+          {page.status.state === "approved" && (
+            <div class="notice ok">
+              已批准。Agent 可执行本地合并与构建；推送到 GitHub 前会再次向你确认。
+            </div>
+          )}
+          {page.status.state === "merged" && (
+            <div class="notice ok">已合并到 main，构建已校验；尚未推送。</div>
+          )}
+          {page.status.state === "published" && (
+            <div class="notice ok">已发布到 GitHub Pages。</div>
+          )}
+          {!page.status.opened && (
+            <div class="notice">
+              通道尚未建立：当前阅读源稿。开始评审或首次保存会创建
+              <code>{page.status.branch}</code> 分支与独立 worktree。
+            </div>
+          )}
+        </header>
+
+        <div class="review-grid">
+          <main class="review-main">
+            <div class="tabs" role="tablist">
+              <button class="tab on" data-tab="read">正文</button>
+              <button class="tab" data-tab="edit">Markdown 编辑</button>
+              <button class="tab" data-tab="interactive">交互版</button>
+              <button class="tab" data-tab="channel">通道 ({page.status.unresolved})</button>
+            </div>
+
+            <div class="panel" data-panel="read">
+              <div class="post-body frame review-body">
+                <span class="cb"></span>
+                <div class="review-content" set:html={page.html}></div>
+              </div>
+              <p class="pick-tip">选中正文任意文字，会自动填入右侧反馈的「引用」。</p>
+            </div>
+
+            <div class="panel" data-panel="edit" hidden>
+              <p class="edit-tip">
+                编辑完整 Markdown（含 frontmatter）。保存即提交到
+                <code>{page.status.branch}</code>，并刷新预览。
+              </p>
+              <textarea id="md-editor" spellcheck="false">{page.markdown}</textarea>
+              <div class="edit-actions">
+                <button class="btn primary" id="saveBtn">保存并刷新</button>
+                <span class="save-note" id="editNote"></span>
+              </div>
+            </div>
+
+            <div class="panel" data-panel="interactive" hidden>
+              {page.hasInteractive ? (
+                <>
+                  <div class="iframe-head">
+                    <span>自包含交互页</span>
+                    <a href={`${apiBase}/api/review/interactive?slug=${page.status.slug}`} target="_blank">
+                      新标签打开 ▸
+                    </a>
+                  </div>
+                  <iframe
+                    class="review-iframe"
+                    src={`${apiBase}/api/review/interactive?slug=${page.status.slug}`}
+                    title="交互版"
+                    loading="lazy"
+                  />
+                </>
+              ) : (
+                <p class="empty">该通道没有 interactive.html。</p>
+              )}
+            </div>
+
+            <div class="panel" data-panel="channel" hidden>
+              <div class="channel-tools">
+                <button class="btn small" id="copyCmd">复制给 Agent 的指令</button>
+                <span class="save-note" id="copyNote"></span>
+              </div>
+              <div class="thread">
+                {page.feedback.length === 0 && <p class="empty">还没有反馈。选中正文后写第一条。</p>}
+                {page.feedback.map((f) => (
+                  <article class:list={["fb", f.role, { resolved: f.resolved }]}>
+                    <header>
+                      <span class="who">{f.role === "agent" ? "AGENT" : "YOU"}</span>
+                      <time>{fmt(f.ts)}</time>
+                      {f.role === "user" && f.resolved && <span class="ok">已解决</span>}
+                      {f.role === "user" && !f.resolved && <span class="open">未解决</span>}
+                    </header>
+                    {f.quote && <blockquote>{f.quote}</blockquote>}
+                    <p>{f.body}</p>
+                    {f.role === "user" && !f.resolved && (
+                      <button class="mini" data-resolve={f.id}>标记已解决</button>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </div>
+          </main>
+
+          <aside class="review-aside">
+            <section class="side-card">
+              <h2>评审通道</h2>
+              <p class="side-note">
+                反馈写入本地 JSONL；Qoder 的 <code>review-agent</code> 读取后改稿并回复。
+              </p>
+              <form id="fb-form">
+                <label>
+                  引用
+                  <textarea id="fb-quote" rows="2" placeholder="选中正文自动填入，可留空"></textarea>
+                </label>
+                <label>
+                  反馈 / 修改要求
+                  <textarea id="fb-body" rows="4" placeholder="例如：第 3 节把回滚代价再算一遍，并补上 256 batch"></textarea>
+                </label>
+                <button class="btn primary" type="submit">提交到通道</button>
+                <span class="save-note" id="fbNote"></span>
+              </form>
+              <button class="btn small wide" id="copyCmd2">复制给 Agent 的指令</button>
+            </section>
+
+            <section class="side-card">
+              <h2>分支提交</h2>
+              {page.status.commits.length === 0 ? (
+                <p class="empty">尚未建分支。</p>
+              ) : (
+                <ul class="commits">
+                  {page.status.commits.map((c) => <li><code>{c}</code></li>)}
+                </ul>
+              )}
+              {page.status.dirty && <p class="warn">worktree 有未提交改动。</p>}
+            </section>
+
+            <section class="side-card">
+              <h2>发布</h2>
+              <ol class="flow">
+                <li>你阅读 / 编辑 / 留反馈</li>
+                <li>Agent 按反馈改稿并提交</li>
+                <li>你点「批准」</li>
+                <li>Agent 本地合并 + 构建</li>
+                <li>你再次确认后 push 上线</li>
+              </ol>
+            </section>
+          </aside>
+        </div>
+        <InteractiveFrames />
+      </section>
+    )
+  }
+</BaseLayout>
+
+<script define:vars={{ slug, apiBase }}>
+  const $ = (sel) => document.querySelector(sel);
+  const note = (el, text, bad) => {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("bad", Boolean(bad));
+  };
+
+  async function api(path, payload) {
+    const res = await fetch(`${apiBase}/api/review/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug, ...payload }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  // 列表筛选
+  const filter = $("#reviewFilter");
+  if (filter) {
+    const cards = [...document.querySelectorAll(".review-card")];
+    const count = $("#reviewCount");
+    filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const hit = !q || card.dataset.search.toLowerCase().includes(q);
+        card.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      count.textContent = `${shown} / ${cards.length}`;
+    });
+  }
+
+  if (!slug) {
+    // 列表页没有文章操作
+  } else {
+    const editor = $("#md-editor");
+    const saveNote = $("#saveNote");
+    const editNote = $("#editNote");
+
+    // tabs
+    const tabs = [...document.querySelectorAll("[data-tab]")];
+    const panels = [...document.querySelectorAll("[data-panel]")];
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const t of tabs) t.classList.toggle("on", t === tab);
+        for (const p of panels) p.hidden = p.dataset.panel !== tab.dataset.tab;
+      });
+    }
+
+    // 选中正文 → 引用
+    const body = $(".review-body");
+    const quote = $("#fb-quote");
+    document.addEventListener("mouseup", () => {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !body) return;
+      const text = sel.toString().trim();
+      if (!text || !body.contains(sel.anchorNode)) return;
+      if (quote) quote.value = text.slice(0, 500);
+    });
+
+    async function save() {
+      try {
+        note(saveNote, "保存中…");
+        await api("save", { markdown: editor.value });
+        note(saveNote, "已保存，刷新预览…");
+        setTimeout(() => location.reload(), 250);
+      } catch (error) {
+        note(saveNote, `保存失败：${error.message}`, true);
+      }
+    }
+
+    $("#saveBtn")?.addEventListener("click", save);
+    document.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        save();
+      }
+    });
+
+    $("[data-open]")?.addEventListener("click", async () => {
+      try {
+        note(saveNote, "创建分支与 worktree…");
+        await api("open", {});
+        location.reload();
+      } catch (error) {
+        note(saveNote, `创建失败：${error.message}`, true);
+      }
+    });
+
+    for (const btn of document.querySelectorAll("[data-state]")) {
+      btn.addEventListener("click", async () => {
+        const state = btn.dataset.state;
+        if (state === "approved" && !confirm("批准后 Agent 才可合并到 main。确认批准？")) return;
+        try {
+          note(saveNote, "提交状态…");
+          await api("state", { state, markdown: editor?.value });
+          location.reload();
+        } catch (error) {
+          note(saveNote, `操作失败：${error.message}`, true);
+        }
+      });
+    }
+
+    const finishBtn = $("#finishBtn");
+    const runNames = { starting: "启动中", running: "运行中", done: "已完成", failed: "失败", lost: "已失联" };
+
+    async function pollRun() {
+      try {
+        const res = await fetch(`${apiBase}/api/review/run?slug=${encodeURIComponent(slug)}`, {
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const status = data.run?.status;
+        if (status === "starting" || status === "running") {
+          note(saveNote, `Agent ${runNames[status]}…`);
+          setTimeout(pollRun, 4000);
+          return;
+        }
+        location.reload();
+      } catch (error) {
+        note(saveNote, `状态查询失败：${error.message}`, true);
+        setTimeout(pollRun, 8000);
+      }
+    }
+
+    if (finishBtn) {
+      if (finishBtn.dataset.run === "starting" || finishBtn.dataset.run === "running") pollRun();
+      finishBtn.addEventListener("click", async () => {
+        const count = Number(finishBtn.dataset.count || 0);
+        const question = count
+          ? `将启动 review-agent 处理 ${count} 条未解决反馈，会调用模型，可能几分钟。继续？`
+          : "没有未解决反馈，将让 review-agent 做一次自检。会调用模型。继续？";
+        if (!confirm(question)) return;
+        finishBtn.disabled = true;
+        try {
+          note(saveNote, "保存草稿…");
+          if (editor?.value) await api("save", { markdown: editor.value });
+          note(saveNote, "启动 Agent…");
+          await api("finish", {});
+          finishBtn.textContent = "Agent 运行中…";
+          pollRun();
+        } catch (error) {
+          finishBtn.disabled = false;
+          note(saveNote, `启动失败：${error.message}`, true);
+        }
+      });
+    }
+
+    for (const btn of document.querySelectorAll("[data-resolve]")) {      btn.addEventListener("click", async () => {
+        try {
+          await api("resolve", { id: btn.dataset.resolve });
+          location.reload();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+    }
+
+    $("#fb-form")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const bodyEl = $("#fb-body");
+      const fbNote = $("#fbNote");
+      if (!bodyEl.value.trim()) return note(fbNote, "反馈不能为空", true);
+      try {
+        note(fbNote, "写入通道…");
+        await api("feedback", { quote: quote?.value ?? "", body: bodyEl.value });
+        location.reload();
+      } catch (error) {
+        note(fbNote, `提交失败：${error.message}`, true);
+      }
+    });
+
+    async function copyCommand(event) {
+      const target = event.currentTarget;
+      const command = `处理 review/${slug} 的未解决反馈`;
+      try {
+        await navigator.clipboard.writeText(command);
+        note(target?.nextElementSibling, `已复制：${command}`);
+      } catch {
+        note(target?.nextElementSibling, command);
+      }
+    }
+    $("#copyCmd")?.addEventListener("click", copyCommand);
+    $("#copyCmd2")?.addEventListener("click", copyCommand);
+  }
+</script>
+
+<style>
+  .review-hub,
+  .review-article {
+    animation: frostIn 0.4s ease both;
+  }
+  .review-article {
+    position: relative;
+    left: 50%;
+    width: min(1360px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+  .eyebrow {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    color: var(--text-faint);
+  }
+  .review-hub h1,
+  .review-head h1 {
+    margin: 0;
+    font-size: clamp(24px, 3.4vw, 36px);
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .hub-sub,
+  .review-summary {
+    color: var(--text-dim);
+    margin: 0.6rem 0 0;
+    max-width: 74ch;
+  }
+  .hub-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hub-stats {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .state-pending { color: var(--text-dim); border-color: var(--line-strong); }
+  .state-reviewing { color: var(--accent); border-color: var(--accent); }
+  .state-changes_requested { color: var(--red); border-color: var(--red); }
+  .state-approved { color: var(--amber); border-color: var(--amber); }
+  .state-merged { color: var(--green); border-color: var(--green); }
+  .state-published { color: var(--green); border-color: var(--green); }
+  [data-theme="light"] .state-approved { color: #9a6a18; }
+
+  .hub-tools {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 18px 0;
+  }
+  .hub-tools input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    background: var(--panel-solid);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+  }
+  #reviewCount {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+  }
+  .review-card {
+    display: block;
+    padding: 16px 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--text);
+    text-decoration: none;
+    min-width: 0;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .review-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .review-card h2 {
+    margin: 10px 0 8px;
+    font-size: 1.02rem;
+    line-height: 1.4;
+  }
+  .review-card p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 0.84rem;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rc-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+  }
+  .proj {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .rc-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-faint);
+  }
+  .warn { color: var(--red); }
+
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .crumbs a { color: var(--accent); text-decoration: none; }
+  .branch { color: var(--text-faint); }
+  .src-tag { margin-left: auto; color: var(--text-faint); }
+
+  .review-head { padding: 22px 0 8px; }
+  .review-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .btn {
+    padding: 7px 14px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); }
+  .btn.small { padding: 5px 10px; font-size: 0.7rem; }
+  .btn.wide { width: 100%; margin-top: 10px; }
+  .save-note {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-faint);
+  }
+  .save-note.bad { color: var(--red); }
+
+  .notice {
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-left: 2px solid var(--line-strong);
+    background: var(--accent-dim);
+    color: var(--text-dim);
+    font-size: 0.84rem;
+  }
+  .notice.ok { border-left-color: var(--green); }
+  .notice.bad { border-left-color: var(--red); }
+  .notice details { margin-top: 8px; }
+  .notice summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-faint);
+  }
+  .run-log {
+    max-height: 220px;
+    overflow: auto;
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--text-dim);
+  }
+
+  .review-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 22px;
+    margin-top: 18px;
+    align-items: start;
+  }
+  .review-main { min-width: 0; }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .tab {
+    padding: 8px 14px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel[hidden] { display: none; }
+  .review-body { padding: 26px 30px; background: var(--panel); }
+  .review-body :global(table th),
+  .review-body :global(table td) { word-break: keep-all; }
+  .review-body :global(table th:first-child),
+  .review-body :global(table td:first-child) { white-space: nowrap; }
+  .pick-tip,
+  .edit-tip {
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-faint);
+  }
+  #md-editor {
+    width: 100%;
+    min-height: 72vh;
+    padding: 16px;
+    background: var(--code-bg);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.65;
+    resize: vertical;
+    tab-size: 2;
+  }
+  .edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .iframe-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .iframe-head a { color: var(--accent); text-decoration: none; }
+  .review-iframe {
+    display: block;
+    width: 100%;
+    height: 82vh;
+    border: 1px solid var(--line);
+    background: var(--bg-2);
+  }
+
+  .review-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .side-card {
+    padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    min-width: 0;
+  }
+  .side-card h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+  }
+  .side-note {
+    margin: 0 0 12px;
+    font-size: 0.76rem;
+    line-height: 1.6;
+    color: var(--text-faint);
+  }
+  .side-card form label {
+    display: block;
+    margin-bottom: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+  .side-card textarea {
+    width: 100%;
+    margin-top: 5px;
+    padding: 8px;
+    background: var(--code-bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    resize: vertical;
+  }
+  .thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 52vh;
+    overflow: auto;
+  }
+  .channel-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .fb {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--line-strong);
+    background: var(--bg-2);
+    overflow-wrap: anywhere;
+  }
+  .fb.agent { border-left-color: var(--accent); }
+  .fb.resolved { opacity: 0.62; }
+  .fb header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-faint);
+  }
+  .fb .who { color: var(--accent); letter-spacing: 0.08em; }
+  .fb .open { color: var(--red); }
+  .fb .ok { color: var(--green); }
+  .fb blockquote {
+    margin: 8px 0;
+    padding: 4px 10px;
+    border-left: 2px solid var(--line-strong);
+    color: var(--text-faint);
+    font-size: 0.76rem;
+  }
+  .fb p { margin: 6px 0; font-size: 0.84rem; line-height: 1.6; }
+  .mini {
+    padding: 3px 8px;
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    cursor: pointer;
+  }
+  .mini:hover { color: var(--accent); border-color: var(--accent); }
+  .commits { margin: 0; padding-left: 0; list-style: none; }
+  .commits li {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--line);
+    overflow-wrap: anywhere;
+  }
+  .flow {
+    margin: 0;
+    padding-left: 1.2em;
+    font-size: 0.78rem;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+  .empty { color: var(--text-faint); font-size: 0.8rem; }
+
+  @media (max-width: 980px) {
+    .review-article { left: auto; width: auto; transform: none; }
+    .review-grid { grid-template-columns: minmax(0, 1fr); }
+    .review-body { padding: 20px 16px; }
+    .thread { max-height: none; }
+  }
+  @media (max-width: 640px) {
+    .hub-head { align-items: flex-start; }
+    .hub-grid { grid-template-columns: minmax(0, 1fr); }
+    .review-iframe { height: 70vh; }
+    .src-tag { width: 100%; margin-left: 0; }
+  }
+</style>
