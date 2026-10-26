@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepInfer 推理经济学 · 交互版</title>
+<style>
+  :root { --ink:#1a1a1a; --accent:#c0392b; --muted:#666; --bg:#fafaf8; --card:#fff; --green:#1e7d46; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink);
+         max-width: 960px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.7; }
+  h1 { font-size: 1.55rem; } h2 { font-size: 1.15rem; margin-top: 0; }
+  .sub { color: var(--muted); font-size: .9rem; }
+  .card { background: var(--card); border: 1px solid #e5e2dc; border-radius: 8px; padding: 1.2rem; margin: 1.2rem 0; }
+  .controls button { margin: .2rem; padding: .35rem .8rem; border: 1px solid var(--accent); background: transparent;
+                     color: var(--accent); border-radius: 4px; cursor: pointer; font-size: .85rem; }
+  .controls button.active { background: var(--accent); color: #fff; }
+  .mono { font-family: ui-monospace, monospace; font-size: .85rem; }
+  table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #e0ddd6; padding: .4rem .6rem; text-align: left; font-size: .9rem; }
+  .src { color: var(--muted); font-size: .78rem; }
+  kbd { background:#eee; border-radius:3px; padding:0 .3rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .slider-block { flex: 1 1 260px; margin: .4rem 0; }
+  .slider-block label { font-size: .85rem; display: flex; justify-content: space-between; }
+  .slider-block input[type=range] { width: 100%; accent-color: var(--accent); }
+  .big { font-size: 1.5rem; font-weight: 700; }
+  .good { color: var(--green); } .bad { color: var(--accent); }
+  .meter { height: 1.2rem; background: #eee9e0; border-radius: 6px; position: relative; overflow: hidden; margin: .4rem 0; }
+  .meter .fill { height: 100%; background: var(--green); border-radius: 6px; transition: width .25s; }
+  .meter .band { position: absolute; top: 0; height: 100%; background: rgba(192,57,43,.18); border-left:1px dashed var(--accent); border-right:1px dashed var(--accent); }
+  .tag { display:inline-block; font-size:.72rem; padding:.05rem .45rem; border-radius: 8px; margin-left:.4rem; vertical-align: middle; }
+  .tag.official { background:#e8f0fe; color:#1a4f9c; } .tag.third { background:#fef3e2; color:#9c6a1a; } .tag.infer { background:#fde8e6; color:#9c2a1a; }
+  @media (max-width: 640px) { .big { font-size: 1.2rem; } }
+</style>
+</head>
+<body>
+<h1>38 美元每卡时的收入、7 美元的成本</h1>
+<p class="sub">DeepInfer 把 AI 推理的利润公式开源了 · 交互版 ｜ 配套文本版 index.md ｜ 操作：<kbd>←</kbd><kbd>→</kbd> 步进时间线</p>
+<p class="sub">口径分级：<span class="tag official">官方自述</span><span class="tag third">第三方测算</span><span class="tag infer">作者推断</span></p>
+
+<!-- ============ 组件 1：利润账本计算器 ============ -->
+<section class="card" id="calc-card">
+  <h2>① 利润账本计算器 <span class="tag infer">作者推断模型</span></h2>
+  <p class="src">模型：收入/卡时 = 吞吐 × 3600 × [output 价 + 输入输出比 × (命中率×命中价 + (1−命中率)×未命中价)]；成本 = GPU 卡时 ×（P:D 另计开关 ? 2 : 1）；毛利率 = 1 − 成本/收入。命中价 $0.003/M、未命中价 $0.15/M 为官方定价常量[2]。</p>
+  <div class="row">
+    <div class="slider-block">
+      <label><span>decode 吞吐（tok/s/卡）</span><b id="v-tps"></b></label>
+      <input type="range" id="s-tps" min="5000" max="40000" step="100" value="17600">
+    </div>
+    <div class="slider-block">
+      <label><span>output 定价（$/M token）</span><b id="v-price"></b></label>
+      <input type="range" id="s-price" min="0.1" max="4" step="0.05" value="0.60">
+    </div>
+    <div class="slider-block">
+      <label><span>GPU 卡时成本（$/GPU-hr）</span><b id="v-cost"></b></label>
+      <input type="range" id="s-cost" min="1.5" max="15" step="0.1" value="7.12">
+    </div>
+    <div class="slider-block">
+      <label><span>缓存命中率</span><b id="v-hit"></b></label>
+      <input type="range" id="s-hit" min="0.5" max="0.999" step="0.005" value="0.97">
+    </div>
+    <div class="slider-block">
+      <label><span>输入:输出 token 比（假设）</span><b id="v-ratio"></b></label>
+      <input type="range" id="s-ratio" min="0.5" max="10" step="0.5" value="4">
+    </div>
+  </div>
+  <div class="controls">
+    P:D 1:1 时 prefill 成本是否另计（Q&A 原文 "overall revenue per GPU-hour" 口径未限定，两种读法并列）：
+    <button id="btn-pd-on" class="active">另计（成本×2）</button><button id="btn-pd-off">不另计（全集群口径）</button>
+  </div>
+  <div class="controls" id="presets">
+    成本预设：
+    <button data-c="1.5">自有摊销 $1.5（Zephyr 下限）</button>
+    <button data-c="3.5">长约 $3.50</button>
+    <button data-c="7.12">按需中位 $7.12</button>
+    <button data-c="14.24">AWS 按需 $14.24</button>
+  </div>
+  <div class="row" style="margin-top:.8rem">
+    <div class="slider-block"><div>收入 / GPU-hr</div><div class="big" id="r-rev"></div></div>
+    <div class="slider-block"><div>成本 / GPU-hr</div><div class="big" id="r-cost"></div></div>
+    <div class="slider-block"><div>毛利率</div><div class="big" id="r-margin"></div></div>
+  </div>
+  <div class="meter"><div class="band" id="band"></div><div class="fill" id="fill"></div></div>
+  <p class="src">阴影带 = 本文结论区间 63%–96%（租赁口径下限 → 自有摊销口径上限）。默认值锚定官方披露：吞吐 17.6k tok/s（作者推断：$38 ÷ $0.60/M）× output $0.60/M[2] × 卡时 $7.12[4] × P:D 1:1[1] × 命中率 97%[11]；DSpark 官方表 60 并发实测 14,466 tok/s/rank[1] 可手动拨到 14500 对照。</p>
+</section>
+
+<!-- ============ 组件 2：毛利率爬坡时间线 ============ -->
+<section class="card" id="timeline-card">
+  <h2>② 全行业毛利率爬坡时间线</h2>
+  <p class="src">从 2024 年的 −94% 到 2026 年的 60–96%：API 推理从烧钱业务变成印钞机的拐点。点击节点或用 ←→ 键步进。</p>
+  <div class="controls" id="tl-controls"></div>
+  <div id="tl-body"></div>
+</section>
+
+<!-- ============ 组件 3：545% 口径切换器 ============ -->
+<section class="card" id="switch-card">
+  <h2>③ 545% 口径切换器：同一组数字，两种说法</h2>
+  <div class="controls">
+    <button id="btn-pc" class="active">利润/成本（profit ÷ cost）</button>
+    <button id="btn-gm">毛利率（profit ÷ revenue）</button>
+  </div>
+  <div id="sw-body"></div>
+  <p class="src">数据：2025-03-01 DeepSeek 披露，理论日收入 $562,027、日成本 $87,072（H800 × $2/GPU-hr 占位价推算），Reuters 报道[8]；口径辨析据 Medium/taotan[10]。边界：理论收入假设全部 token（含免费用户）付费[9]。</p>
+</section>
+
+<p class="src">数据来源：正文 index.md 参考资料 [1]-[14]；调研底稿 reports/DeepInfer-economics.md；assets/README.md 有逐数字口径表。本页无外部依赖。</p>
+
+<script>
+/* ===== 数据（全部硬编，注释标来源；[n] 对应 index.md 参考资料） ===== */
+
+// 组件 2 时间线数据
+const TIMELINE = [
+  { label: "2024", title: "Anthropic 综合毛利率 −94%",
+    detail: "SemiAnalysis 口径（经 tradingkey 转述）：2024 年 Anthropic 综合毛利率为 −94%——推理还是一门烧钱的生意，收入盖不住算力账单。",
+    metric: "−94% ｜ 口径：第三方报道 [12]" },
+  { label: "2025.03", title: "DeepSeek 披露 545%（V3/R1 时代）",
+    detail: "理论日收入 $562,027 vs 日成本 $87,072（H800 $2/GPU-hr 推算）。545% 是 profit/cost 口径；换算毛利率 84.5%。理论值，含免费用户假设。",
+    metric: "545%（profit/cost）= 84.5%（毛利率）｜ 口径：官方披露经 Reuters 转述 [8][10]" },
+  { label: "2026.01", title: "Anthropic 指引 40% / OpenAI 约 46%",
+    detail: "2025 年报口径：Anthropic 把 2025 毛利率指引下调至 40%，2025 推理成本预测 $2.7B（同比 3 倍+）；OpenAI 2025 毛利率约 46%。爬坡中段，仍在 50% 以下。",
+    metric: "40% / 46% ｜ 口径：第三方报道（新浪财经）[14]" },
+  { label: "2026 Q2", title: "Anthropic 推理业务毛利率 38% → 70%+",
+    detail: "推理业务单算的毛利率从 38% 升至 70% 以上——推理这一层先转正，训练与研发把综合毛利压在更低处。",
+    metric: "38% → 70%+ ｜ 口径：第三方报道（matterfact）[13]" },
+  { label: "2026.07", title: "Anthropic 综合 60% 中段、API >80%、Q3 利润 >$1B",
+    detail: "SemiAnalysis：综合毛利率 60% 中段，API 业务毛利率 >80%；2026 Q3 季度利润超 10 亿美元，头部大模型公司中率先扭亏。",
+    metric: "60% 中段 / >80% / >$1B ｜ 口径：第三方报道 [12]" },
+  { label: "2026.10", title: "DeepInfer 披露 $38/GPU-hr + 第三方测算 84–96%",
+    detail: "DeepSeek 官方 Q&A：单集群 155 万亿 token/天、谷时收入 $38/GPU-hr（官方自述，未审计）。华尔街见闻转 Zephyr 测算：97% 命中率 + $1.5–6 成本 → 毛利率 84.2%–96.1%；租赁口径（作者推断）63%–91%。",
+    metric: "$38/GPU-hr ｜ 63%–96% ｜ 口径：官方自述 + 第三方测算 + 作者推断 [1][11]" },
+];
+
+// 组件 3 数据（[8] Reuters 2025-03-01）
+const REV = 562027, COST = 87072, PROFIT = REV - COST;
+
+/* ===== 组件 1：计算器 ===== */
+const PIN_HIT = 0.003, PIN_MISS = 0.15; // 官方定价 $/M，缓存命中价 = 未命中价 1/50 [2]
+let pdSeparate = true;
+const $ = id => document.getElementById(id);
+function fmt(n, d=2){ return n.toLocaleString('en-US', {maximumFractionDigits:d, minimumFractionDigits:d}); }
+function calc() {
+  const tps = +$('s-tps').value, price = +$('s-price').value, cost = +$('s-cost').value,
+        hit = +$('s-hit').value, ratio = +$('s-ratio').value;
+  $('v-tps').textContent = tps.toLocaleString();
+  $('v-price').textContent = '$' + fmt(price);
+  $('v-cost').textContent = '$' + fmt(cost);
+  $('v-hit').textContent = (hit*100).toFixed(1) + '%';
+  $('v-ratio').textContent = ratio.toFixed(1) + ' : 1';
+  const effPrice = price + ratio * (hit*PIN_HIT + (1-hit)*PIN_MISS); // $/M output-等价
+  const rev = tps * 3600 * effPrice / 1e6;          // $/GPU-hr（decode 卡）
+  const totalCost = cost * (pdSeparate ? 2 : 1);     // P:D 1:1 另计则翻倍 [1] :67
+  const margin = (rev - totalCost) / rev;
+  $('r-rev').textContent = '$' + fmt(rev);
+  $('r-cost').textContent = '$' + fmt(totalCost);
+  const m = $('r-margin');
+  m.textContent = (margin*100).toFixed(1) + '%';
+  m.className = 'big ' + (margin >= 0.63 ? 'good' : 'bad');
+  $('fill').style.width = Math.max(0, Math.min(100, margin*100)) + '%';
+}
+// 63%–96% 结论区间标记带
+$('band').style.left = '63%'; $('band').style.width = '33%';
+['s-tps','s-price','s-cost','s-hit','s-ratio'].forEach(id => $(id).addEventListener('input', calc));
+$('btn-pd-on').onclick = () => { pdSeparate = true; $('btn-pd-on').classList.add('active'); $('btn-pd-off').classList.remove('active'); calc(); };
+$('btn-pd-off').onclick = () => { pdSeparate = false; $('btn-pd-off').classList.add('active'); $('btn-pd-on').classList.remove('active'); calc(); };
+document.querySelectorAll('#presets button').forEach(b => b.onclick = () => { $('s-cost').value = b.dataset.c; calc(); });
+calc();
+
+/* ===== 组件 2：时间线 ===== */
+let tlIdx = 0;
+const tlC = $('tl-controls');
+TIMELINE.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.textContent = n.label;
+  b.onclick = () => { tlIdx = i; renderTL(); };
+  tlC.appendChild(b);
+});
+function renderTL() {
+  const n = TIMELINE[tlIdx];
+  [...tlC.children].forEach((b, i) => b.classList.toggle('active', i === tlIdx));
+  $('tl-body').innerHTML = `<h3>${n.title}</h3><p>${n.detail}</p><p class="mono">${n.metric}</p>`;
+}
+renderTL();
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' && tlIdx < TIMELINE.length - 1) { tlIdx++; renderTL(); }
+  if (e.key === 'ArrowLeft' && tlIdx > 0) { tlIdx--; renderTL(); }
+});
+
+/* ===== 组件 3：口径切换器 ===== */
+function renderSw(which) {
+  $('btn-pc').classList.toggle('active', which === 'pc');
+  $('btn-gm').classList.toggle('active', which === 'gm');
+  const isPc = which === 'pc';
+  const val = isPc ? (PROFIT/COST*100).toFixed(0) + '%' : (PROFIT/REV*100).toFixed(1) + '%';
+  const formula = isPc ? `($${PROFIT.toLocaleString()} ÷ $${COST.toLocaleString()}) × 100` : `($${PROFIT.toLocaleString()} ÷ $${REV.toLocaleString()}) × 100`;
+  const note = isPc
+    ? '这是 2025-03-01 刷屏的口径：利润除以成本。数学没错，但不是财务语境里的"margin"。'
+    : '同一组数字换成毛利率口径：84.5%。仍然很高，但不再是"545%"那种违反直觉的形状。';
+  $('sw-body').innerHTML =
+    `<table><tr><th>理论日收入</th><td>$${REV.toLocaleString()}</td></tr>` +
+    `<tr><th>日成本</th><td>$${COST.toLocaleString()}</td></tr>` +
+    `<tr><th>日利润</th><td>$${PROFIT.toLocaleString()}</td></tr></table>` +
+    `<p style="margin-top:.8rem">${isPc?'利润/成本':'毛利率'} = <span class="big ${isPc?'bad':'good'}">${val}</span></p>` +
+    `<p class="mono">${formula}</p><p>${note}</p>`;
+}
+$('btn-pc').onclick = () => renderSw('pc');
+$('btn-gm').onclick = () => renderSw('gm');
+renderSw('pc');
+</script>
+</body>
+</html>
