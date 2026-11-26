@@ -72,6 +72,11 @@ h1 { font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--text); }
 .thesis-point .a { color: var(--text); }
 .thesis-highlight { margin-top: 1.2rem; padding: 1rem; background: transparent; border-radius: 6px; border-left: 3px solid var(--green); font-size: 0.9rem; color: var(--text); font-weight: 500; }
 
+.bench-task-bar { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.bench-task-btn { padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text-dim); cursor: pointer; font-size: 0.85rem; }
+.bench-task-btn.active { border-color: var(--accent); color: var(--text); }
+.bench-caption { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 1rem; }
+
 @media (max-width: 640px) {
   .step-content, .ledger { grid-template-columns: 1fr; }
 }
@@ -91,6 +96,7 @@ try {
   <button class="tab active" onclick="showBlock('stepper')">动作步进器</button>
   <button class="tab" onclick="showBlock('ledger')">数字账本</button>
   <button class="tab" onclick="showBlock('thesis')">核心判断</button>
+  <button class="tab" onclick="showBlock('benchmark')">效率评测设计</button>
 </div>
 </div>
 
@@ -114,7 +120,7 @@ try {
       <div class="metric"><span class="label">终态</span><span class="value bad">用户取消</span></div>
       <div class="metric"><span class="label">compact / token</span><span class="value">缺失</span></div>
       <div class="metric"><span class="label">调用数据管理器</span><span class="value bad">没有</span></div>
-      <div class="metric"><span class="label">文件操作</span><span class="value bad">0（未执行）</span></div>
+      <div class="metric"><span class="label">文件改动</span><span class="value bad">0（目录未变）</span></div>
       <div class="metric"><span class="label">产出</span><span class="value bad">6 批次计划（纸面）</span></div>
     </div>
     <div class="ledger-card deepseek">
@@ -140,46 +146,46 @@ try {
 </div>
 
 <div id="thesis">
-  <svg viewBox="0 0 640 320" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
-    <!-- 坐标轴 -->
-    <line x1="60" y1="270" x2="610" y2="270" stroke="var(--text-dim)" stroke-width="1"/>
-    <line x1="60" y1="270" x2="60" y2="30" stroke="var(--text-dim)" stroke-width="1"/>
-    <text x="335" y="305" fill="var(--text)" font-size="12" text-anchor="middle">模型能力投入方向 →</text>
-    <text x="25" y="150" fill="var(--text)" font-size="12" text-anchor="middle" transform="rotate(-90 25 150)">工作产出价值 →</text>
+  <svg viewBox="0 0 720 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
+    <text x="70" y="24" fill="var(--text)" font-size="12">范围：办法已经确定，剩下的是执行</text>
+    <text x="660" y="24" fill="var(--text-dim)" font-size="12" text-anchor="end">示意图，非实测曲线</text>
 
-    <!-- 智能曲线：陡升后平坦（边际递减） -->
-    <path d="M 60 270 C 120 260, 160 180, 220 100 C 260 55, 320 42, 400 38 C 480 35, 560 34, 610 33"
+    <line x1="70" y1="285" x2="660" y2="285" stroke="var(--text-dim)" stroke-width="1"/>
+    <line x1="70" y1="285" x2="70" y2="45" stroke="var(--text-dim)" stroke-width="1"/>
+    <text x="365" y="326" fill="var(--text)" font-size="12" text-anchor="middle">在同一任务上继续投入 →</text>
+    <text x="25" y="165" fill="var(--text)" font-size="12" text-anchor="middle" transform="rotate(-90 25 165)">交付结果改善 →</text>
+
+    <path d="M 70 285 C 130 275, 165 200, 220 125 C 270 72, 350 59, 450 55 C 530 52, 600 52, 660 52"
           fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linecap="round"/>
-    <!-- 智能曲线标注 -->
-    <circle cx="220" cy="100" r="4" fill="var(--amber)"/>
-    <text x="230" y="92" fill="var(--amber)" font-size="12">七大数学猜想</text>
-    <circle cx="450" cy="36" r="4" fill="var(--amber)"/>
-    <text x="460" y="28" fill="var(--amber)" font-size="12">智能已够（边际递减）</text>
+    <circle cx="220" cy="125" r="4" fill="var(--amber)"/>
+    <text x="230" y="115" fill="var(--amber)" font-size="12">读懂数据、确定规则</text>
+    <circle cx="450" cy="55" r="4" fill="var(--amber)"/>
+    <text x="460" y="47" fill="var(--amber)" font-size="12">继续分析，交付改善变慢</text>
 
-    <!-- 效率曲线：持续上升 -->
-    <path d="M 60 270 C 150 265, 250 250, 350 220 C 450 185, 530 140, 610 90"
+    <path d="M 70 285 C 170 280, 270 260, 360 220 C 460 175, 560 120, 660 70"
           fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 3"/>
-    <!-- 效率曲线标注 -->
-    <circle cx="350" cy="220" r="4" fill="var(--green)"/>
-    <text x="360" y="212" fill="var(--green)" font-size="12">归档：20 min vs 2.5 h</text>
-    <circle cx="580" cy="100" r="4" fill="var(--green)"/>
-    <text x="500" y="82" fill="var(--green)" font-size="12">高效 = 蓝海</text>
+    <circle cx="360" cy="220" r="4" fill="var(--green)"/>
+    <text x="370" y="212" fill="var(--green)" font-size="12">减少等待与人工介入</text>
 
-    <!-- 蓝海区域：两条曲线右侧的差距 -->
-    <path d="M 450 36 C 500 35, 560 34, 610 33 L 610 90 C 530 140, 490 165, 450 185 Z"
+    <path d="M 450 55 C 530 52, 600 52, 660 52 L 660 70 C 560 120, 500 155, 450 177 Z"
           fill="var(--green)" opacity="0.08"/>
-    <text x="545" y="62" fill="var(--green)" font-size="12" font-weight="600" text-anchor="middle">差距 = 利润空间</text>
+    <text x="555" y="100" fill="var(--green)" font-size="12" font-weight="600" text-anchor="middle">可缩短的交付时间</text>
 
-    <!-- 当前位置标记 -->
-    <line x1="450" y1="36" x2="450" y2="185" stroke="var(--text-dim)" stroke-width="1" stroke-dasharray="3 3"/>
-    <text x="450" y="200" fill="var(--text)" font-size="12" text-anchor="middle">← 你现在在这里</text>
-
-    <!-- 图例 -->
-    <line x1="80" y1="315" x2="110" y2="315" stroke="var(--amber)" stroke-width="2.5"/>
-    <text x="115" y="319" fill="var(--text)" font-size="11">智能（推理/分析/理解）</text>
-    <line x1="300" y1="315" x2="330" y2="315" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="6 3"/>
-    <text x="335" y="319" fill="var(--text)" font-size="11">效率（直接做/快做完/不绕路）</text>
+    <line x1="80" y1="350" x2="110" y2="350" stroke="var(--amber)" stroke-width="2.5"/>
+    <text x="115" y="354" fill="var(--text)" font-size="12">投入分析与理解</text>
+    <line x1="300" y1="350" x2="330" y2="350" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="6 3"/>
+    <text x="335" y="354" fill="var(--text)" font-size="12">投入直接执行与减少绕路</text>
   </svg>
+</div>
+
+<div id="benchmark">
+  <div class="bench-task-bar">
+    <button class="bench-task-btn active" onclick="switchBench('archive', this)">归档</button>
+    <button class="bench-task-btn" onclick="switchBench('batch', this)">批量处理</button>
+    <button class="bench-task-btn" onclick="switchBench('test', this)">跑测试</button>
+  </div>
+  <div class="bench-caption" id="bench-caption"></div>
+  <div id="bench-svg-wrap"></div>
 </div>
 
 <script>
@@ -265,10 +271,98 @@ function prevStep() { if (currentStep > 0) { currentStep--; renderStep(); } }
 
 function showBlock(id) {
   document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
-  document.querySelectorAll('.tab').forEach((t, i) => {
-    t.classList.toggle('active', ['stepper','ledger','thesis'][i] === id);
+  document.querySelectorAll('#standalone-nav .tab').forEach((t, i) => {
+    t.classList.toggle('active', ['stepper','ledger','thesis','benchmark'][i] === id);
   });
 }
+
+const BENCH_TASKS = {
+  archive: {
+    caption: '归档任务：四步各自独立判完成，写出计划不算执行',
+    steps: ['扫描分类', '确定处理方式', '执行操作', '整理记录'],
+    example: '本文实验：DeepSeek 20.1 min 完成四步；Qwen 停在前两步'
+  },
+  batch: {
+    caption: '批量处理：同一份输入快照，同一套规则，比较完成时间',
+    steps: ['读取批次', '应用规则', '批量执行', '汇总异常'],
+    example: '规则已确定时，绕路重新论证规则 = 额外耗时'
+  },
+  test: {
+    caption: '跑测试：固定用例集，记录失败收集与报告产出',
+    steps: ['选择用例', '运行测试', '收集失败', '输出报告'],
+    example: '完成标志是报告落盘，不是"已开始运行"'
+  }
+};
+
+function switchBench(key, btn) {
+  document.querySelectorAll('.bench-task-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderBench(key);
+}
+
+function renderBench(key) {
+  const t = BENCH_TASKS[key];
+  document.getElementById('bench-caption').textContent = t.caption;
+
+  const stepW = 130, stepH = 44, gapX = 18;
+  const startX = 30, startY = 60;
+  const totalW = startX + t.steps.length * (stepW + gapX) + 20;
+
+  let stepsSvg = '';
+  t.steps.forEach((label, i) => {
+    const x = startX + i * (stepW + gapX);
+    stepsSvg += `
+      <rect x="${x}" y="${startY}" width="${stepW}" height="${stepH}" rx="6"
+            fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="${x + stepW/2}" y="${startY + stepH/2 + 4}" fill="var(--text)"
+            font-size="12" text-anchor="middle" font-weight="500">${label}</text>
+      <text x="${x + stepW/2}" y="${startY + stepH + 16}" fill="var(--green)"
+            font-size="11" text-anchor="middle">✓ 独立验收</text>`;
+    if (i < t.steps.length - 1) {
+      const ax = x + stepW + 2;
+      stepsSvg += `<line x1="${ax}" y1="${startY + stepH/2}" x2="${ax + gapX - 4}" y2="${startY + stepH/2}"
+                         stroke="var(--text-dim)" stroke-width="1.2" marker-end="url(#arr)"/>`;
+    }
+  });
+
+  const meterY = startY + stepH + 60;
+  const meters = [
+    { label: 'token 预算', sub: 'output / 缓存命中 / compact', color: 'var(--amber)' },
+    { label: '三种时间', sub: '墙钟 / 模型工作 / 用户盯着', color: 'var(--accent)' },
+    { label: '最终交付', sub: '目录已处理 / 记录可回查', color: 'var(--green)' },
+  ];
+  let metersSvg = '';
+  meters.forEach((m, i) => {
+    const mx = startX + i * (stepW + gapX + 20);
+    metersSvg += `
+      <rect x="${mx}" y="${meterY}" width="${stepW + 30}" height="52" rx="6"
+            fill="none" stroke="${m.color}" stroke-width="1" stroke-dasharray="4 2"/>
+      <text x="${mx + (stepW+30)/2}" y="${meterY + 20}" fill="${m.color}"
+            font-size="12" text-anchor="middle" font-weight="600">${m.label}</text>
+      <text x="${mx + (stepW+30)/2}" y="${meterY + 36}" fill="var(--text-dim)"
+            font-size="11" text-anchor="middle">${m.sub}</text>`;
+  });
+
+  const svgH = meterY + 80;
+  document.getElementById('bench-svg-wrap').innerHTML = `
+    <svg viewBox="0 0 ${totalW} ${svgH}" xmlns="http://www.w3.org/2000/svg"
+         style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="var(--text-dim)"/>
+        </marker>
+      </defs>
+      <text x="${startX}" y="28" fill="var(--text-dim)" font-size="12">同一快照 · 同一指令 · 同一套工具 · 每换一个模型恢复快照</text>
+      ${stepsSvg}
+      <line x1="${startX}" y1="${meterY - 14}" x2="${totalW - 20}" y2="${meterY - 14}"
+            stroke="var(--line)" stroke-width="1"/>
+      <text x="${startX}" y="${meterY - 22}" fill="var(--text-dim)" font-size="11">同时记录</text>
+      ${metersSvg}
+      <text x="${startX}" y="${svgH - 8}" fill="var(--text-faint)" font-size="11">${t.example}</text>
+    </svg>`;
+}
+
+renderBench('archive');
 
 document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') nextStep();
