@@ -118,9 +118,9 @@ Astra 那段只有我的操作记录，没有会话日志，因而只能确认�
 
 智能有一套现成的比较办法：MMLU、GPQA、数学奥林匹克、代码通过率。分数涨了，厂商就能开发布会、更新排行榜。
 
-效率最接近的现有测量是 METR 的时间地平线：模型能以 50% 的成功率完成的任务，对应人类专家需要多久才能做完，这个时长按他们的测量在持续翻倍 [2]。Terminal-Bench 的榜单也开始列出 token 总量和成本，和成功率放在一起 [3]。DeepSeek 自己在 V3.2 报告里把「高计算效率」和推理、agent 性能并列写进摘要，不过那里的效率指算力和长上下文开销 [4]。
+效率这边，最接近我想要的是 Artificial Analysis 今年开的 Coding Agent Index：同一批 coding 任务、同一套工具，比每个模型的 time per task 和 cost per task。官方公告里给了一组数字：Opus 4.7 在 Claude Code 里单任务约 6 分钟，Kimi K2.6 在同一个 scaffold 里约 40 分钟，差了 7 倍 [2]。METR 的时间地平线是另一个维度：模型能以 50% 的成功率完成的任务，对应人类专家要做多久，这个时长按他们的测量在持续翻倍 [3]。Terminal-Bench 的榜单也把 token 总量和成本和成功率放在一起 [4]。DeepSeek 自己在 V3.2 报告里把「高计算效率」和推理、agent 性能并列写进摘要，不过那里的效率指算力和长上下文开销 [5]。
 
-这些都不是我要的那个数字：同一个任务、同一份输入、固定 token 预算，谁做得最快，中间让我介入几次。METR 测的是能完成的任务长度上限，不比较同一任务的完成快慢；Terminal-Bench 按成功率排名，token 和成本是整轮评测的总和，看不出哪一步绕了路、哪一步在等人回复。
+AA 那张榜的方向对：同一任务、固定条件，比快慢。但它只覆盖 coding，不测归档、批处理这类「照现成规则做完」的活；它也没数「中间问了用户几次」。METR 测的是能完成多长的任务，不比较同一任务的完成快慢；Terminal-Bench 按成功率排名，token 和成本是整轮评测的总和，看不出哪一步绕了路、哪一步在等人回复。
 
 要量这件事，实验条件得写得比「让 AI 整理一下目录」细得多：
 
@@ -142,14 +142,16 @@ Astra 那段只有我的操作记录，没有会话日志，因而只能确认�
 
 新模型发布我还是会看，看它能解什么难题。但决定我会不会日常用它的，是另一件事：给它同样的文件、同样的工具，它能不能少来问我几次，直接把结果写到磁盘上。
 
-这个问题今天没有榜单能替我回答。
+AA 那张 coding 榜是同方向的第一步。我关心的那个更一般的数字——给它任何一类执行活，它能不能少问我几次、直接做完——今天还没有榜单替我回答。
 
 ## 参考资料
 
 [1] **OpenAI** · 2026-05-20 · [An OpenAI model has disproved a central conjecture in discrete geometry](https://openai.com/index/model-disproves-discrete-geometry-conjecture/) — 含证明原文、外部数学家 companion paper 与模型 CoT 节选
 
-[2] **METR** · [Task-Completion Time Horizons of Frontier AI Models](https://metr.org/time-horizons/)（2026-09-08 更新）· 论文版 [arXiv:2503.14499](https://arxiv.org/abs/2503.14499)
+[2] **Artificial Analysis** · [Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) · [方法说明](https://artificialanalysis.ai/methodology/coding-agents-benchmarking) · 同一批 coding 任务、同一 scaffold 下比较 time per task 与 cost per task；官方公告给出 Opus 4.7 ≈6 min/task vs Kimi K2.6 ≈40 min/task（同 scaffold，差 7 倍）
 
-[3] **Terminal-Bench** · [官方榜单](https://www.tbench.ai/) · 按 resolution rate 排名，同时公布 total tokens 与 cost
+[3] **METR** · [Task-Completion Time Horizons of Frontier AI Models](https://metr.org/time-horizons/)（2026-09-08 更新）· 论文版 [arXiv:2503.14499](https://arxiv.org/abs/2503.14499)
 
-[4] **DeepSeek-AI** · [DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models](https://arxiv.org/abs/2512.02556) · 摘要提出兼顾计算效率与推理、agent 性能
+[4] **Terminal-Bench** · [官方榜单](https://www.tbench.ai/) · 按 resolution rate 排名，同时公布 total tokens 与 cost
+
+[5] **DeepSeek-AI** · [DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models](https://arxiv.org/abs/2512.02556) · 摘要提出兼顾计算效率与推理、agent 性能
