@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能已够，效率才是蓝海 · 交互版</title>
+<style>
+:root {
+  --bg: #060503; --bg-2: #0c0a07; --panel: #100e0a;
+  --line: rgba(217,179,108,0.16); --line-strong: rgba(217,179,108,0.38);
+  --text: #e8e2d2; --text-dim: #9a917c; --text-faint: #5c5546;
+  --accent: #e8c37e; --amber: #d4a24e; --green: #8aaa72; --red: #e07856;
+}
+[data-theme="light"] {
+  --bg: #f5f2ea; --bg-2: #ece8dc; --panel: #fffefa;
+  --line: rgba(27,74,138,0.16); --line-strong: rgba(27,74,138,0.38);
+  --text: #1c2433; --text-dim: #5a6474; --text-faint: #98a0ae;
+  --accent: #1b4a8a; --amber: #9a6a18; --green: #4a7a38; --red: #c04a28;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; background: transparent; color: var(--text); line-height: 1.6; padding: 14px; }
+html.standalone body { background: var(--bg); min-height: 100vh; }
+#themeToggle { float: right; padding: 0.3rem 0.9rem; border: 1px solid var(--line-strong); background: transparent; color: var(--text-dim); border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-family: inherit; }
+#themeToggle:hover { color: var(--text); border-color: var(--accent); }
+h1 { font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--text); }
+.subtitle { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 1.5rem; }
+.tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.tab { padding: 0.5rem 1rem; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; background: transparent; color: var(--text-dim); font-size: 0.85rem; }
+.tab.active { background: transparent; color: var(--text); border-color: var(--accent); }
+
+.step-nav { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.step-btn { padding: 0.4rem 1rem; border: 1px solid var(--line-strong); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; font-size: 0.85rem; }
+.step-btn:hover { border-color: var(--accent); }
+.step-indicator { color: var(--text-dim); font-size: 0.85rem; font-weight: 500; }
+.step-content { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.model-col { border: 1px solid var(--line-strong); border-radius: 8px; padding: 1.2rem; background: transparent; }
+.model-col h3 { font-size: 0.9rem; margin-bottom: 0.8rem; }
+.model-col.qwen h3 { color: var(--amber); }
+.model-col.deepseek h3 { color: var(--green); }
+.action-list { list-style: none; }
+.action-list li { padding: 0.4rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; display: flex; align-items: flex-start; gap: 0.5rem; color: var(--text); }
+.action-list li:last-child { border-bottom: none; }
+.status { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.status.done { background: var(--green); }
+.status.stuck { background: var(--red); }
+.status.pending { background: var(--text-faint); }
+.step-note { margin-top: 1rem; padding: 0.8rem; background: transparent; border-radius: 6px; font-size: 0.8rem; color: var(--text-dim); border-left: 3px solid var(--accent); }
+.progress-bar { display: flex; gap: 4px; margin-bottom: 1.5rem; }
+.progress-dot { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.progress-dot.filled { background: var(--accent); }
+
+.ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.ledger-card { border: 1px solid var(--line-strong); border-radius: 8px; padding: 1.2rem; background: transparent; }
+.ledger-card h3 { font-size: 0.9rem; margin-bottom: 1rem; }
+.ledger-card.qwen h3 { color: var(--amber); }
+.ledger-card.deepseek h3 { color: var(--green); }
+.metric { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+.metric:last-child { border-bottom: none; }
+.metric .label { color: var(--text-dim); }
+.metric .value { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.metric .value.bad { color: var(--red); }
+.metric .value.good { color: var(--green); }
+.bar-compare { margin-top: 1.5rem; }
+.bar-row { margin-bottom: 1rem; }
+.bar-label { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.3rem; }
+.bar-track { height: 24px; background: var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 0.75rem; color: var(--bg); white-space: nowrap; font-weight: 500; }
+.bar-fill.qwen { background: var(--amber); }
+.bar-fill.deepseek { background: var(--green); }
+.source-note { margin-top: 1.5rem; font-size: 0.75rem; color: var(--text-faint); }
+
+.thesis-point { padding: 0.8rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+.thesis-point:last-child { border-bottom: none; }
+.thesis-point .q { color: var(--text-dim); margin-bottom: 0.3rem; font-weight: 500; }
+.thesis-point .a { color: var(--text); }
+.thesis-highlight { margin-top: 1.2rem; padding: 1rem; background: transparent; border-radius: 6px; border-left: 3px solid var(--green); font-size: 0.9rem; color: var(--text); font-weight: 500; }
+
+.bench-task-bar { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.bench-task-btn { padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text-dim); cursor: pointer; font-size: 0.85rem; }
+.bench-task-btn.active { border-color: var(--accent); color: var(--text); }
+.bench-caption { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 1rem; }
+
+@media (max-width: 640px) {
+  .step-content, .ledger { grid-template-columns: 1fr; }
+}
+</style>
+<script>
+(function () {
+  const root = document.documentElement;
+  const isStandalone = (window.parent === window);
+  let theme = null;
+  try {
+    const t = window.parent.document.documentElement.dataset.theme;
+    if (t) theme = t;
+  } catch (e) {}
+  if (!theme) {
+    try { theme = localStorage.getItem('spe-theme'); } catch (e) {}
+  }
+  if (!theme) {
+    theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  root.dataset.theme = theme;
+
+  if (isStandalone) {
+    root.classList.add('standalone');
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.createElement('button');
+      btn.id = 'themeToggle';
+      const label = () => (root.dataset.theme === 'dark' ? '☀ 亮色' : '☾ 暗色');
+      btn.textContent = label();
+      btn.onclick = () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('spe-theme', next); } catch (e) {}
+        btn.textContent = label();
+      };
+      const nav = document.getElementById('standalone-nav');
+      if (nav) nav.insertBefore(btn, nav.firstChild);
+    });
+  } else {
+    try {
+      new MutationObserver(() => {
+        const t = window.parent.document.documentElement.dataset.theme;
+        if (t && t !== root.dataset.theme) root.dataset.theme = t;
+      }).observe(window.parent.document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    } catch (e) {}
+  }
+})();
+</script>
+</head>
+<body>
+
+<div id="standalone-nav">
+<h1>智能已够，效率才是蓝海：Qwen vs DeepSeek 归档实验</h1>
+<div class="tabs">
+  <button class="tab active" onclick="showBlock('stepper')">动作步进器</button>
+  <button class="tab" onclick="showBlock('ledger')">数字账本</button>
+  <button class="tab" onclick="showBlock('thesis')">核心判断</button>
+  <button class="tab" onclick="showBlock('benchmark')">效率评测设计</button>
+</div>
+</div>
+
+<div id="stepper">
+  <div class="progress-bar" id="progress"></div>
+  <div class="step-nav">
+    <button class="step-btn" onclick="prevStep()">← 上一步</button>
+    <span class="step-indicator" id="step-label"></span>
+    <button class="step-btn" onclick="nextStep()">下一步 →</button>
+  </div>
+  <div class="step-content" id="step-content"></div>
+</div>
+
+<div id="ledger">
+  <div class="ledger">
+    <div class="ledger-card qwen">
+      <h3>Qwen4-Max（桌面客户端）</h3>
+      <div class="metric"><span class="label">墙钟跨度</span><span class="value bad">27 h 46 min</span></div>
+      <div class="metric"><span class="label">用户注意力投入</span><span class="value bad">> 2.5 h</span></div>
+      <div class="metric"><span class="label">消息数</span><span class="value">32</span></div>
+      <div class="metric"><span class="label">终态</span><span class="value bad">用户取消</span></div>
+      <div class="metric"><span class="label">compact / token</span><span class="value">缺失</span></div>
+      <div class="metric"><span class="label">调用数据管理器</span><span class="value bad">没有</span></div>
+      <div class="metric"><span class="label">文件改动</span><span class="value bad">0（目录未变）</span></div>
+      <div class="metric"><span class="label">产出</span><span class="value bad">6 批次计划（纸面）</span></div>
+    </div>
+    <div class="ledger-card deepseek">
+      <h3>DeepSeek（CLI）</h3>
+      <div class="metric"><span class="label">实测工期</span><span class="value good">20.1 min</span></div>
+      <div class="metric"><span class="label">compact 次数</span><span class="value good">0</span></div>
+      <div class="metric"><span class="label">input token</span><span class="value">10,362,245</span></div>
+      <div class="metric"><span class="label">缓存命中率</span><span class="value good">99.0%</span></div>
+      <div class="metric"><span class="label">output token</span><span class="value good">53,933</span></div>
+      <div class="metric"><span class="label">工具调用</span><span class="value">Bash 54 / Edit 23 / Read 14</span></div>
+      <div class="metric"><span class="label">调用数据管理器</span><span class="value good">调了</span></div>
+      <div class="metric"><span class="label">裸文件操作</span><span class="value">0（由数据管理器 Agent 完成）</span></div>
+      <div class="metric"><span class="label">产出</span><span class="value good">6 脚本 84 KB · 1 commit</span></div>
+    </div>
+  </div>
+  <div class="bar-compare">
+    <div class="bar-row">
+      <div class="bar-label">耗时对比（用户注意力时间）</div>
+      <div class="bar-track"><div class="bar-fill qwen" style="width:100%">Qwen > 150 min（未完成）</div></div>
+      <div class="bar-track" style="margin-top:4px"><div class="bar-fill deepseek" style="width:13.4%">DeepSeek 20 min</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="thesis">
+  <svg viewBox="0 0 720 370" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
+    <text x="70" y="24" fill="var(--text)" font-size="12">范围：办法已经确定，剩下的是执行</text>
+    <text x="660" y="24" fill="var(--text-dim)" font-size="12" text-anchor="end">示意图，非实测曲线</text>
+
+    <line x1="70" y1="285" x2="660" y2="285" stroke="var(--text-dim)" stroke-width="1"/>
+    <line x1="70" y1="285" x2="70" y2="45" stroke="var(--text-dim)" stroke-width="1"/>
+    <text x="365" y="326" fill="var(--text)" font-size="12" text-anchor="middle">在同一任务上继续投入 →</text>
+    <text x="25" y="165" fill="var(--text)" font-size="12" text-anchor="middle" transform="rotate(-90 25 165)">交付结果改善 →</text>
+
+    <path d="M 70 285 C 130 275, 165 200, 220 125 C 270 72, 350 59, 450 55 C 530 52, 600 52, 660 52"
+          fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="220" cy="125" r="4" fill="var(--amber)"/>
+    <text x="230" y="115" fill="var(--amber)" font-size="12">读懂数据、确定规则</text>
+    <circle cx="450" cy="55" r="4" fill="var(--amber)"/>
+    <text x="460" y="47" fill="var(--amber)" font-size="12">继续分析，交付改善变慢</text>
+
+    <path d="M 70 285 C 170 280, 270 260, 360 220 C 460 175, 560 120, 660 70"
+          fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 3"/>
+    <circle cx="360" cy="220" r="4" fill="var(--green)"/>
+    <text x="370" y="212" fill="var(--green)" font-size="12">减少等待与人工介入</text>
+
+    <path d="M 450 55 C 530 52, 600 52, 660 52 L 660 70 C 560 120, 500 155, 450 177 Z"
+          fill="var(--green)" opacity="0.08"/>
+    <text x="555" y="100" fill="var(--green)" font-size="12" font-weight="600" text-anchor="middle">可缩短的交付时间</text>
+
+    <line x1="80" y1="350" x2="110" y2="350" stroke="var(--amber)" stroke-width="2.5"/>
+    <text x="115" y="354" fill="var(--text)" font-size="12">投入分析与理解</text>
+    <line x1="300" y1="350" x2="330" y2="350" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="6 3"/>
+    <text x="335" y="354" fill="var(--text)" font-size="12">投入直接执行与减少绕路</text>
+  </svg>
+</div>
+
+<div id="benchmark">
+  <div class="bench-task-bar">
+    <button class="bench-task-btn active" onclick="switchBench('archive', this)">归档</button>
+    <button class="bench-task-btn" onclick="switchBench('batch', this)">批量处理</button>
+    <button class="bench-task-btn" onclick="switchBench('test', this)">跑测试</button>
+  </div>
+  <div class="bench-caption" id="bench-caption"></div>
+  <div id="bench-svg-wrap"></div>
+</div>
+
+<script>
+// 数据硬编。来源：SESSION.md 数字清单 + 正文（2026-11-26）
+// 数据管理器 = 另一个 Agent，自带分类脚本和处理流程
+const STEPS = [
+  {
+    title: "动作 1：扫描文件，确认类别",
+    qwen: [
+      { text: "盘点 2.4 GB / 156 项", status: "done" },
+      { text: "校验 7,418 文件确认 429 MB 冗余", status: "done" },
+      { text: "判定 26 个 json 为回读快照", status: "done" }
+    ],
+    deepseek: [
+      { text: "Read 14 次读取目录结构", status: "done" },
+      { text: "调用数据管理器 Agent", status: "done" },
+      { text: "数据管理器内已有分类规则", status: "done" }
+    ],
+    note: ""
+  },
+  {
+    title: "动作 2：确认处理方式，创建记录",
+    qwen: [
+      { text: "自己设计分类方案（4 个分叉）", status: "done" },
+      { text: "等用户裁决 4 个分叉", status: "stuck" },
+      { text: "裁决通过后落 6 批次计划", status: "done" },
+      { text: "创建记录文件", status: "pending" }
+    ],
+    deepseek: [
+      { text: "数据管理器脚本里已有处理规则", status: "done" },
+      { text: "Edit 23 次修改/创建脚本和记录", status: "done" },
+      { text: "Write 1 次写记录", status: "done" }
+    ],
+    note: ""
+  },
+  {
+    title: "动作 3：执行操作",
+    qwen: [
+      { text: "mv / rm / mkdir / tar", status: "pending" },
+      { text: "（未到达此步，用户取消）", status: "stuck" }
+    ],
+    deepseek: [
+      { text: "Bash 54 次编排数据管理器", status: "done" },
+      { text: "文件操作由数据管理器 Agent 完成", status: "done" },
+      { text: "DeepSeek 自身裸文件操作 = 0", status: "done" }
+    ],
+    note: ""
+  },
+  {
+    title: "动作 4：整理记录，提交",
+    qwen: [
+      { text: "（未到达此步）", status: "stuck" },
+      { text: "用户第三次贴截图后取消", status: "stuck" }
+    ],
+    deepseek: [
+      { text: "一次提交收 6 个脚本 84 KB", status: "done" },
+      { text: "md 格式不够清楚（用户评价）", status: "done" },
+      { text: "目录结构不如 Astra 清晰", status: "done" }
+    ],
+    note: ""
+  }
+];
+
+let currentStep = 0;
+
+function renderStep() {
+  const s = STEPS[currentStep];
+  document.getElementById('step-label').textContent = s.title;
+  document.getElementById('progress').innerHTML = STEPS.map((_, i) =>
+    `<div class="progress-dot ${i <= currentStep ? 'filled' : ''}"></div>`
+  ).join('');
+  const renderList = (items) => items.map(it =>
+    `<li><span class="status ${it.status}"></span><span>${it.text}</span></li>`
+  ).join('');
+  document.getElementById('step-content').innerHTML = `
+    <div class="model-col qwen"><h3>Qwen4-Max</h3><ul class="action-list">${renderList(s.qwen)}</ul></div>
+    <div class="model-col deepseek"><h3>DeepSeek</h3><ul class="action-list">${renderList(s.deepseek)}</ul></div>
+  `;
+}
+
+function nextStep() { if (currentStep < STEPS.length - 1) { currentStep++; renderStep(); } }
+function prevStep() { if (currentStep > 0) { currentStep--; renderStep(); } }
+
+function showBlock(id) {
+  document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+  document.querySelectorAll('#standalone-nav .tab').forEach((t, i) => {
+    t.classList.toggle('active', ['stepper','ledger','thesis','benchmark'][i] === id);
+  });
+}
+
+const BENCH_TASKS = {
+  archive: {
+    caption: '归档任务：四步各自独立判完成，写出计划不算执行',
+    steps: ['扫描分类', '确定处理方式', '执行操作', '整理记录'],
+    example: '本文实验：DeepSeek 20.1 min 完成四步；Qwen 停在前两步'
+  },
+  batch: {
+    caption: '批量处理：同一份输入快照，同一套规则，比较完成时间',
+    steps: ['读取批次', '应用规则', '批量执行', '汇总异常'],
+    example: '规则已确定时，绕路重新论证规则 = 额外耗时'
+  },
+  test: {
+    caption: '跑测试：固定用例集，记录失败收集与报告产出',
+    steps: ['选择用例', '运行测试', '收集失败', '输出报告'],
+    example: '完成标志是报告落盘，不是"已开始运行"'
+  }
+};
+
+function switchBench(key, btn) {
+  document.querySelectorAll('.bench-task-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderBench(key);
+}
+
+function renderBench(key) {
+  const t = BENCH_TASKS[key];
+  document.getElementById('bench-caption').textContent = t.caption;
+
+  const stepW = 130, stepH = 44, gapX = 18;
+  const startX = 30, startY = 60;
+  const totalW = startX + t.steps.length * (stepW + gapX) + 20;
+
+  let stepsSvg = '';
+  t.steps.forEach((label, i) => {
+    const x = startX + i * (stepW + gapX);
+    stepsSvg += `
+      <rect x="${x}" y="${startY}" width="${stepW}" height="${stepH}" rx="6"
+            fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="${x + stepW/2}" y="${startY + stepH/2 + 4}" fill="var(--text)"
+            font-size="12" text-anchor="middle" font-weight="500">${label}</text>
+      <text x="${x + stepW/2}" y="${startY + stepH + 16}" fill="var(--green)"
+            font-size="12" text-anchor="middle">✓ 独立验收</text>`;
+    if (i < t.steps.length - 1) {
+      const ax = x + stepW + 2;
+      stepsSvg += `<line x1="${ax}" y1="${startY + stepH/2}" x2="${ax + gapX - 4}" y2="${startY + stepH/2}"
+                         stroke="var(--text-dim)" stroke-width="1.2" marker-end="url(#arr)"/>`;
+    }
+  });
+
+  const meterY = startY + stepH + 60;
+  const meters = [
+    { label: 'token 预算', sub: 'output / 缓存命中 / compact', color: 'var(--amber)' },
+    { label: '三种时间', sub: '墙钟 / 模型工作 / 用户盯着', color: 'var(--accent)' },
+    { label: '最终交付', sub: '目录已处理 / 记录可回查', color: 'var(--green)' },
+  ];
+  let metersSvg = '';
+  meters.forEach((m, i) => {
+    const mx = startX + i * (stepW + gapX + 20);
+    metersSvg += `
+      <rect x="${mx}" y="${meterY}" width="${stepW + 30}" height="52" rx="6"
+            fill="none" stroke="${m.color}" stroke-width="1" stroke-dasharray="4 2"/>
+      <text x="${mx + (stepW+30)/2}" y="${meterY + 20}" fill="${m.color}"
+            font-size="12" text-anchor="middle" font-weight="600">${m.label}</text>
+      <text x="${mx + (stepW+30)/2}" y="${meterY + 36}" fill="var(--text-dim)"
+            font-size="12" text-anchor="middle">${m.sub}</text>`;
+  });
+
+  const svgH = meterY + 80;
+  document.getElementById('bench-svg-wrap').innerHTML = `
+    <svg viewBox="0 0 ${totalW} ${svgH}" xmlns="http://www.w3.org/2000/svg"
+         style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="var(--text-dim)"/>
+        </marker>
+      </defs>
+      <text x="${startX}" y="28" fill="var(--text-dim)" font-size="12">同一快照 · 同一指令 · 同一套工具 · 每换一个模型恢复快照</text>
+      ${stepsSvg}
+      <line x1="${startX}" y1="${meterY - 14}" x2="${totalW - 20}" y2="${meterY - 14}"
+            stroke="var(--line)" stroke-width="1"/>
+      <text x="${startX}" y="${meterY - 22}" fill="var(--text-dim)" font-size="12">同时记录</text>
+      ${metersSvg}
+      <text x="${startX}" y="${svgH - 8}" fill="var(--text-dim)" font-size="12">${t.example}</text>
+    </svg>`;
+}
+
+renderBench('archive');
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') nextStep();
+  if (e.key === 'ArrowLeft') prevStep();
+});
+
+renderStep();
+</script>
+</body>
+</html>
