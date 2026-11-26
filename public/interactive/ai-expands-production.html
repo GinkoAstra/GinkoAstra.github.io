@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不只替代旧生产 · 交互版</title>
+<style>
+  :root {
+    --bg: #f3f1eb;
+    --paper: #fffdf8;
+    --ink: #20231f;
+    --muted: #6f7169;
+    --line: #d8d5ca;
+    --green: #176b52;
+    --green-soft: #dcebe2;
+    --rust: #a34a2a;
+    --rust-soft: #f2dfd4;
+    --gold: #bb8b32;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+    line-height: 1.7;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  header { max-width: 800px; margin-bottom: 2rem; }
+  .eyebrow { color: var(--green); font-size: .78rem; font-weight: 700; letter-spacing: .14em; }
+  h1 { margin: .45rem 0 .8rem; font-size: clamp(1.85rem, 5vw, 3.1rem); line-height: 1.18; letter-spacing: -.03em; }
+  h2 { margin: 0 0 .35rem; font-size: 1.25rem; }
+  h3 { margin: .6rem 0; font-size: 1.35rem; line-height: 1.35; }
+  p { margin: .55rem 0; }
+  .sub, .note, .source { color: var(--muted); }
+  .sub { max-width: 720px; }
+  .note { font-size: .88rem; }
+  .source { font-size: .78rem; }
+  .card {
+    margin: 1.4rem 0;
+    padding: clamp(1rem, 3vw, 1.7rem);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 35px rgba(40, 37, 28, .04);
+  }
+  .card-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
+  .controls { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; }
+  button {
+    min-height: 42px;
+    padding: .5rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: .88rem;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--green); }
+  button:focus-visible { outline: 3px solid rgba(23, 107, 82, .25); outline-offset: 2px; }
+  button.active, button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
+  .step-button { display: flex; align-items: center; gap: .45rem; }
+  .step-number { font-family: ui-monospace, monospace; opacity: .7; }
+  .step-layout { display: grid; grid-template-columns: 1.2fr .8fr; gap: 1.5rem; }
+  .step-kicker { color: var(--rust); font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
+  .delta { border-left: 3px solid var(--green); padding-left: 1rem; }
+  .delta p { margin: .35rem 0; }
+  .label { display: block; color: var(--muted); font-size: .76rem; font-weight: 700; letter-spacing: .08em; }
+  .metric { margin-top: 1rem; padding: .8rem; background: var(--green-soft); border-radius: 8px; font-size: .9rem; }
+  .boundary { margin-top: .7rem; color: var(--rust); font-size: .88rem; }
+  .pager { display: flex; align-items: center; gap: .7rem; margin-top: 1rem; }
+  .pager output { color: var(--muted); font-family: ui-monospace, monospace; font-size: .82rem; }
+  .static-steps { display: none; }
+  .static-steps article { border-top: 1px solid var(--line); padding: 1rem 0; }
+  .ledger-tabs button[aria-pressed="true"] { background: var(--rust); border-color: var(--rust); }
+  .ledger-summary { max-width: 760px; margin: .7rem 0 1rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; }
+  th, td { padding: .7rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { width: 25%; color: var(--muted); font-size: .82rem; }
+  .ledger-result { margin-top: 1rem; padding: .9rem 1rem; background: var(--rust-soft); border-radius: 8px; }
+  .evidence-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: 1rem; }
+  .evidence { padding: 1rem; border: 1px solid var(--line); border-radius: 9px; }
+  .evidence strong { display: block; color: var(--green); font-size: 1.55rem; line-height: 1.2; }
+  .evidence.warning strong { color: var(--rust); }
+  kbd { padding: .05rem .3rem; background: #e7e4dc; border: 1px solid #d2cec3; border-radius: 3px; font-size: .78rem; }
+  footer { margin-top: 1.5rem; }
+  @media (max-width: 700px) {
+    main { padding-top: 1.8rem; }
+    .step-layout { grid-template-columns: 1fr; }
+    .evidence-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .step-dynamic, .step-controls, .pager { display: none; }
+    .static-steps { display: block; }
+    .keyboard-hint { display: none; }
+    table { min-width: 0; }
+    th, td { display: block; width: 100%; padding: .4rem 0; }
+    th { border-bottom: 0; padding-top: .8rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">交互版 · 变化逻辑</div>
+  <h1>不只替代旧生产</h1>
+  <p class="sub">AI 的价值不只是把旧任务做得更便宜，而是扩大生产与消费的可行集合。沿两条交互路径看：行动集合怎样扩大，以及同一笔技术投入如何落入两本不同的账。</p>
+  <p class="note keyboard-hint">操作：点击步骤，或用 <kbd>←</kbd> <kbd>→</kbd> 步进。窄屏自动展开为静态列表。</p>
+</header>
+
+<section class="card" aria-labelledby="step-title">
+  <div class="card-head">
+    <div>
+      <h2 id="step-title">组件一 · 可行集合怎样扩大</h2>
+      <p class="note">从旧任务的约束出发，依次经过生产端与消费端四次变化。</p>
+    </div>
+    <span class="source">机制框架：作者推断</span>
+  </div>
+  <div class="controls step-controls" id="step-controls" aria-label="机制步骤"></div>
+  <div class="step-dynamic" id="step-body" aria-live="polite"></div>
+  <div class="pager">
+    <button id="prev" type="button">上一步</button>
+    <output id="progress" aria-live="polite"></output>
+    <button id="next" type="button">下一步</button>
+  </div>
+  <div class="static-steps" id="static-steps"></div>
+</section>
+
+<section class="card" aria-labelledby="ledger-title">
+  <div class="card-head">
+    <div>
+      <h2 id="ledger-title">组件二 · 同一笔 AI 投入，两本账</h2>
+      <p class="note">技术相同，衡量指标与互补投资不同，部署路径就不同。</p>
+    </div>
+    <span class="source">路径比较：作者推断</span>
+  </div>
+  <div class="controls ledger-tabs" aria-label="账本切换">
+    <button id="automation" type="button" aria-pressed="true">旧流程替代账</button>
+    <button id="expansion" type="button" aria-pressed="false">行动集合扩张账</button>
+  </div>
+  <div id="ledger-body" aria-live="polite"></div>
+</section>
+
+<section class="card" aria-labelledby="evidence-title">
+  <h2 id="evidence-title">数字只支持各自的那一步</h2>
+  <p class="note">任务提效不能直接外推为宏观增长，参与增加也不能替代能力验证。</p>
+  <div class="evidence-grid">
+    <article class="evidence">
+      <strong>−40%</strong>
+      <p>专业写作任务平均用时下降，质量提高 18%。</p>
+      <p class="source">Science 2023，453 人实验；正文 [1]</p>
+    </article>
+    <article class="evidence">
+      <strong>+10.9%</strong>
+      <p>eBay 新机器翻译系统上线后，平台出口增加。</p>
+      <p class="source">Management Science 2019 正式版；正文 [2]</p>
+    </article>
+    <article class="evidence warning">
+      <strong>−19%</strong>
+      <p>在能力边界外的复杂管理任务上，AI 组给出正确答案的可能性下降。</p>
+      <p class="source">Organization Science 2026 摘要措辞；正文 [12]</p>
+    </article>
+  </div>
+</section>
+
+<footer>
+  <p class="source">本页无外部依赖。数值来自正文 `index.md` 参考资料 [1]、[2]、[12]；机制链与路径账本为作者基于这些证据作出的分析，不是原论文的预测。</p>
+</footer>
+</main>
+
+<script>
+const STEPS = [
+  {
+    short: "旧集合",
+    kicker: "起点 · 三道门槛",
+    title: "不是没有想法，而是行动没有越过成本线",
+    detail: "执行带宽有限，陌生能力难以调用，潜在消费者又可能被语言、术语和学习曲线挡住。最终启动的，只是可执行项目中收益最高的一小批。",
+    change: "项目按既有能力与资源排序",
+    result: "许多正收益项目、个性化需求和潜在参与留在集合外",
+    metric: "衡量旧集合：单位成本、处理时长、人均产出",
+    boundary: "集合的大小由需求、资本、能力、验证与责任共同决定。"
+  },
+  {
+    short: "执行扩容",
+    kicker: "生产端 · 第一条机制",
+    title: "从只选一个项目，到保留更多项目",
+    detail: "AI 承担可检查、可回退的草稿、检索和修改，人保留选题、验收与责任。省下的执行带宽只有被配置给原本不会启动的项目，才从提效变成扩张。",
+    change: "旧任务的部分执行成本下降",
+    result: "排队项目重新计算收益，一些项目越过启动线",
+    metric: "实验锚点：客服工作平均提效 14%，新手和低技能员工 34%（NBER 2023 修订版，正文 [4]）",
+    boundary: "任务提速不等于完整项目交付；上下文、协调和异常处理仍在。"
+  },
+  {
+    short: "能力组合",
+    kicker: "生产端 · 第二条机制",
+    title: "既有优势接上陌生能力，新产品类型开始出现",
+    detail: "AI 提供领域语言、资料组织和原型脚手架，主体提供独特需求判断与既有专业能力。变化不是空白主体变成全才，而是最低可行的跨职能组合变小。",
+    change: "调用互补知识与早期协作的成本下降",
+    result: "跨领域原型、新产品形态和新的职能组合变得可行",
+    metric: "实验锚点：个人 + AI 的方案质量可比无 AI 双人团队（NBER 工作论文版，正文 [5]）",
+    boundary: "早期方案完整不等于领域约束满足；专业验证与问责不能省略。"
+  },
+  {
+    short: "自我生产",
+    kicker: "消费端 · 第一条机制",
+    title: "市场不愿供给的需求，可以先为自己做出来",
+    detail: "过小、过个性化的需求难以分摊企业研发成本。AI 降低规格表达、原型制作与修改成本，使用户能先满足自己；扩散再验证需求，企业最后决定是否规模化。",
+    change: "用户创新的固定成本与试错成本下降",
+    result: "消费者同时成为生产者，新市场可能从自用原型长出来",
+    metric: "历史基线：英国 6.1% 成年消费者三年内有消费品创新，17% 扩散（2012 年研究，正文 [7]）",
+    boundary: "这不是 AI 已造成的效果；多数原型不会扩散，筛选与分发仍是瓶颈。"
+  },
+  {
+    short: "发现与参与",
+    kicker: "消费端 · 第二条机制",
+    title: "降低理解成本，潜在需求才成为真实消费",
+    detail: "解释者、教练、翻译和代理降低发现、学习与操作门槛。真正扩张参与能力的设计应当是可撤走的脚手架，而不是替用户完成一切。",
+    change: "已有供给的发现、理解和使用成本下降",
+    result: "原本不会发生的交易与活动参与开始出现",
+    metric: "因果证据：eBay 新机器翻译系统使平台出口增加 10.9%（正式版，正文 [2]）",
+    boundary: "普通 GPT 练习提效却损害撤 AI 后的表现；完成活动不等于获得能力（正文 [9]）。"
+  }
+];
+
+const LEDGERS = {
+  automation: {
+    title: "目标：同一产出使用更少人力",
+    summary: "这条路径真实、直接，也可能为扩张释放资源；问题在于它常被当成唯一收益。",
+    rows: [
+      ["技术动作", "替代旧流程中的可编码任务"],
+      ["组织动作", "压缩流程、重排岗位、减少单位人工投入"],
+      ["衡量指标", "单位成本、处理时长、人均产出"],
+      ["人的位置", "保留异常处理，或退出被自动化的环节"],
+      ["主要代价", "收益可能集中，劳动议价能力承压"]
+    ],
+    result: "如果只考核“少了多少人”，组织会忽略新产品、新用户与互补流程的价值。"
+  },
+  expansion: {
+    title: "目标：让更多生产与消费发生",
+    summary: "同一套模型被接入原型、学习、验证和分发机制，收益开始超出旧任务的成本表。",
+    rows: [
+      ["技术动作", "扩大执行带宽，降低互补能力与参与成本"],
+      ["组织动作", "投资新流程、新产品、学习和分发机制"],
+      ["衡量指标", "新启动项目、新产品类型、自用原型、首次参与者"],
+      ["人的位置", "选题、组合、验证、承担责任"],
+      ["主要代价", "低质供给增加，验证、责任与分配成为新瓶颈"]
+    ],
+    result: "如果考核“什么新事情发生了”，自动化释放的资源才会被配置给创造，而不只是删除成本。"
+  }
+};
+
+let stepIndex = 0;
+const controls = document.getElementById("step-controls");
+const body = document.getElementById("step-body");
+const staticSteps = document.getElementById("static-steps");
+
+STEPS.forEach((step, index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "step-button";
+  button.innerHTML = `<span class="step-number">0${index + 1}</span>${step.short}`;
+  button.setAttribute("aria-label", `第 ${index + 1} 步：${step.short}`);
+  button.addEventListener("click", () => { stepIndex = index; renderStep(); });
+  controls.appendChild(button);
+
+  const article = document.createElement("article");
+  article.innerHTML = `<span class="step-kicker">${step.kicker}</span><h3>${step.title}</h3><p>${step.detail}</p><p class="metric">${step.metric}</p><p class="boundary">边界：${step.boundary}</p>`;
+  staticSteps.appendChild(article);
+});
+
+function renderStep() {
+  const step = STEPS[stepIndex];
+  [...controls.children].forEach((button, index) => {
+    button.classList.toggle("active", index === stepIndex);
+    button.setAttribute("aria-current", index === stepIndex ? "step" : "false");
+  });
+  body.innerHTML = `
+    <div class="step-layout">
+      <div>
+        <span class="step-kicker">${step.kicker}</span>
+        <h3>${step.title}</h3>
+        <p>${step.detail}</p>
+      </div>
+      <div class="delta">
+        <span class="label">成本变化</span><p>${step.change}</p>
+        <span class="label">集合变化</span><p>${step.result}</p>
+      </div>
+    </div>
+    <p class="metric">${step.metric}</p>
+    <p class="boundary">边界：${step.boundary}</p>`;
+  document.getElementById("progress").textContent = `${stepIndex + 1} / ${STEPS.length}`;
+  document.getElementById("prev").disabled = stepIndex === 0;
+  document.getElementById("next").disabled = stepIndex === STEPS.length - 1;
+}
+
+document.getElementById("prev").addEventListener("click", () => {
+  if (stepIndex > 0) { stepIndex -= 1; renderStep(); }
+});
+document.getElementById("next").addEventListener("click", () => {
+  if (stepIndex < STEPS.length - 1) { stepIndex += 1; renderStep(); }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft" && stepIndex > 0) { stepIndex -= 1; renderStep(); }
+  if (event.key === "ArrowRight" && stepIndex < STEPS.length - 1) { stepIndex += 1; renderStep(); }
+});
+
+function renderLedger(which) {
+  const ledger = LEDGERS[which];
+  document.getElementById("automation").setAttribute("aria-pressed", String(which === "automation"));
+  document.getElementById("expansion").setAttribute("aria-pressed", String(which === "expansion"));
+  document.getElementById("ledger-body").innerHTML = `
+    <h3>${ledger.title}</h3>
+    <p class="ledger-summary">${ledger.summary}</p>
+    <div class="table-wrap"><table><tbody>${ledger.rows.map(row => `<tr><th scope="row">${row[0]}</th><td>${row[1]}</td></tr>`).join("")}</tbody></table></div>
+    <p class="ledger-result">${ledger.result}</p>`;
+}
+
+document.getElementById("automation").addEventListener("click", () => renderLedger("automation"));
+document.getElementById("expansion").addEventListener("click", () => renderLedger("expansion"));
+
+renderStep();
+renderLedger("automation");
+</script>
+</body>
+</html>
