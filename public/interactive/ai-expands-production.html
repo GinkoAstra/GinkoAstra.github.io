@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 的价值在于扩大生产 · 交互版</title>
+<style>
+/* 色板从 Blog global.css 复制：暗色默认，data-theme="light" 为亮色；所有背景透明，底色由宿主提供 */
+:root {
+  --bg: #060503; --panel: #100e0a;
+  --line: rgba(217,179,108,0.16); --line-strong: rgba(217,179,108,0.38);
+  --text: #e8e2d2; --text-dim: #9a917c;
+  --accent: #e8c37e; --amber: #d4a24e; --green: #b99a68; --red: #e07856;
+  --font-body: "Inter", -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+[data-theme="light"] {
+  --bg: #f5f2ea; --panel: #fffefa;
+  --line: rgba(27,74,138,0.16); --line-strong: rgba(27,74,138,0.38);
+  --text: #1c2433; --text-dim: #5a6474;
+  --accent: #1b4a8a; --amber: #9a6a18; --green: #6a6248; --red: #c04a28;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  max-width: 880px; margin: 0 auto; padding: 14px;
+  font-family: var(--font-body); font-size: 15px; line-height: 1.7;
+  color: var(--text); background: var(--bg);
+}
+[data-embed] body { background: transparent; }
+[data-embed] #standalone-nav { display: none; }
+#standalone-nav { padding: 1.2rem 0 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1.6rem; }
+#standalone-nav h1 { margin: 0 0 .3rem; font-size: 1.6rem; line-height: 1.25; letter-spacing: -.02em; }
+#standalone-nav .sub { margin: 0 0 .9rem; color: var(--text); font-size: .9rem; }
+#standalone-nav nav { display: flex; flex-wrap: wrap; gap: .45rem; }
+#standalone-nav a {
+  font-size: .82rem; color: var(--text); text-decoration: none;
+  padding: .3rem .7rem; border: 1px solid var(--line-strong); border-radius: 6px;
+}
+.block { margin: 0 0 2rem; scroll-margin-top: 14px; }
+.block h3 { margin: 0 0 .6rem; font-size: 1.05rem; line-height: 1.4; }
+.controls { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 .9rem; }
+button {
+  min-height: 40px; padding: .35rem .85rem;
+  border: 1px solid var(--line-strong); border-radius: 6px;
+  background: transparent; color: var(--text);
+  font: inherit; font-size: .88rem; cursor: pointer;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lead { margin: 0 0 .8rem; }
+.big { margin: 0 0 .4rem; font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--accent); }
+.rows { margin: 0 0 .8rem; }
+.row {
+  display: grid; grid-template-columns: 8.5rem 1fr; gap: .1rem 1rem;
+  padding: .45rem 0; border-top: 1px solid var(--line);
+}
+.row dt { color: var(--text); }
+.row.is-change dt { color: var(--amber); font-weight: 700; }
+.label { display: block; font-size: .8rem; font-weight: 700; letter-spacing: .08em; color: var(--text); }
+.fact { margin: 0 0 .6rem; padding-left: .9rem; border-left: 2px solid var(--amber); font-size: .92rem; }
+.boundary { margin: 0 0 .6rem; padding-left: .9rem; border-left: 2px solid var(--red); font-size: .92rem; }
+.src { margin: 0; color: var(--text); font-size: .85rem; line-height: 1.6; }
+@media (max-width: 560px) {
+  .row { display: block; padding: .35rem 0; }
+  .row dt { display: inline; }
+  .row dt::after { content: "："; }
+  .row dd { display: inline; margin: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .block-body { animation: fade .18s ease-out; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+}
+</style>
+<script>
+// 主题同步：同源 iframe 读宿主 data-theme，并跟随宿主的明暗切换；跨域时静默降级
+(function () {
+  var root = document.documentElement;
+  function sync() {
+    var t = "";
+    try { t = window.parent.document.documentElement.dataset.theme || ""; } catch (e) {}
+    if (t) root.dataset.theme = t; else root.removeAttribute("data-theme");
+  }
+  try { if (window.parent !== window) root.dataset.embed = "1"; } catch (e) { root.dataset.embed = "1"; }
+  sync();
+  try {
+    new window.parent.MutationObserver(sync).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<div id="standalone-nav">
+  <h1>AI 的价值在于扩大生产</h1>
+  <p class="sub">创造新的生产与消费模式，而不是替代原本的生产模式。七个组件按文章章节排列，在文章里内嵌在对应的小节。</p>
+  <nav aria-label="组件导航">
+    <a href="#thresholds">四道门槛</a>
+    <a href="#bandwidth">执行扩容</a>
+    <a href="#combo">能力组合</a>
+    <a href="#self-production">自我生产</a>
+    <a href="#participation">参与成本</a>
+    <a href="#ledgers">两条路径</a>
+    <a href="#evidence">四条边界</a>
+  </nav>
+</div>
+
+<!-- 七个交互组件：四道门槛选择器、变化前后对比（执行扩容 / 能力组合 / 自我生产 / 参与成本）、两条路径切换、四条边界切换 -->
+<!-- 每个顶层 div 是一个可独立内嵌的块，id 即 :::interactive 的参数 -->
+<div id="thresholds" class="block" data-key="thresholds"></div>
+<div id="bandwidth" class="block" data-key="bandwidth" data-default="1"></div>
+<div id="combo" class="block" data-key="combo" data-default="1"></div>
+<div id="self-production" class="block" data-key="self-production" data-default="1"></div>
+<div id="participation" class="block" data-key="participation" data-default="1"></div>
+<div id="ledgers" class="block" data-key="ledgers"></div>
+<div id="evidence" class="block" data-key="evidence"></div>
+
+<script>
+const FLIP_NOTE = "变化前后为作者的归纳。";
+
+const BLOCKS = {
+  thresholds: {
+    title: "四道门槛，各卡住了什么",
+    items: [
+      {
+        tab: "执行带宽",
+        lead: "想做的项目排队，能启动的只有收益最高的一小批。",
+        rows: [
+          ["卡在哪里", "写作、绘图、编码、检索、沟通，都要占用有限的时间与注意力"],
+          ["AI 降低了什么", "草稿、检索和初步执行的成本"],
+          ["展开在", "第二节 · 执行扩容"],
+        ],
+      },
+      {
+        tab: "互补能力",
+        lead: "新产品的机会常出现在两种能力的交界处。",
+        rows: [
+          ["卡在哪里", "程序员看见健身需求，没有运动科学知识；漫画创作者想做动态内容，缺少视频制作经验"],
+          ["AI 降低了什么", "领域术语、资料组织和原型初稿的成本"],
+          ["展开在", "第三节 · 能力组合"],
+        ],
+      },
+      {
+        tab: "供给门槛",
+        lead: "需求太小或太个性化，市场上没有对应商品。",
+        rows: [
+          ["卡在哪里", "企业无法把研发成本摊到足够多的购买者身上"],
+          ["AI 降低了什么", "把需要写成规格、做出第一版、修改设计的成本"],
+          ["展开在", "第四节 · 先为自己生产"],
+        ],
+      },
+      {
+        tab: "参与成本",
+        lead: "商品存在，人却接近不了。",
+        rows: [
+          ["卡在哪里", "人不会消费自己不知道、看不懂或学不会的活动"],
+          ["AI 降低了什么", "发现、学习和操作的门槛"],
+          ["展开在", "第五节 · 降低参与成本"],
+        ],
+      },
+    ],
+  },
+
+  bandwidth: {
+    title: "执行扩容：省下的执行带宽去了哪里",
+    items: [
+      {
+        tab: "变化前",
+        lead: "执行带宽有限，能启动的只是排队项目里收益最高的一小批。",
+        boundary: "任务提速不等于完整项目交付；上下文、协调和异常处理仍在。",
+        // 来源：Brynjolfsson, Li & Raymond, Generative AI at Work, NBER WP 31161（2023 年 11 月修订版）
+        source: FLIP_NOTE,
+      },
+      {
+        tab: "变化后",
+        lead: "AI 承担可检查、可回退的草稿、检索和修改，人保留选题、验收与责任。",
+        rows: [
+          ["成本变化", "旧任务的部分执行成本下降", true],
+          ["结果", "省下的执行带宽投给排队中的新项目，一些项目越过启动线"],
+        ],
+        // 来源：Brynjolfsson, Li & Raymond, Generative AI at Work, NBER WP 31161（2023 年 11 月修订版）
+        fact: "5,179 名客服使用 AI 助手后，每小时解决的问题数平均提高 14%，新手和低技能员工提高 34%。",
+        boundary: "任务提速不等于完整项目交付；上下文、协调和异常处理仍在。",
+        source: "数字来自 Brynjolfsson、Li 和 Raymond 的客服研究（NBER 2023 年 11 月修订版）；" + FLIP_NOTE,
+      },
+    ],
+  },
+
+  combo: {
+    title: "能力组合：一个人怎样凑出跨职能组合",
+    items: [
+      {
+        tab: "变化前",
+        lead: "陌生领域的语言、资料和初稿，要靠另一位职能成员，或者长期学习。",
+        boundary: "实验只有一天；早期方案看起来完整，不等于领域约束已经满足。",
+        source: FLIP_NOTE,
+      },
+      {
+        tab: "变化后",
+        lead: "AI 补上另一个职能能提供的部分：领域语言、问题清单和初步视角。一个人加 AI，凑出过去要两个人才有的跨职能组合。",
+        rows: [
+          ["成本变化", "调用互补知识和早期协作的成本下降", true],
+          ["结果", "跨领域原型和新的职能组合变得可行"],
+        ],
+        // 来源：Dell'Acqua et al., The Cybernetic Teammate, NBER WP 33641（工作论文版）
+        fact: "776 名专业人士的随机实验中，个人使用 AI 时，方案质量可比不使用 AI 的跨职能双人组。",
+        boundary: "实验只有一天；早期方案看起来完整，不等于领域约束已经满足。",
+        source: "数字来自 Dell’Acqua 等人的 P&G 产品开发工作坊实验（NBER 工作论文版）；" + FLIP_NOTE,
+      },
+    ],
+  },
+
+  "self-production": {
+    title: "自我生产：需求太小，先为自己做",
+    items: [
+      {
+        tab: "变化前",
+        lead: "需求太小、差异太大，企业摊不开研发成本，这些需要只能停留在抱怨、手工凑合或放弃里。",
+        boundary: "多数原型不会扩散；筛选、分发和规模化仍是瓶颈。",
+        source: FLIP_NOTE,
+      },
+      {
+        tab: "变化后",
+        lead: "用户先为自己做出原型。其他用户复制、试用和改进，扩散验证了需求，企业再决定是否量产。",
+        rows: [
+          ["成本变化", "规格表达、原型制作与修改的成本下降", true],
+          ["结果", "消费者同时成为生产者，新市场可能从自用原型长出来"],
+        ],
+        // 来源：von Hippel, de Jong & Flowers, Management Science 2012，英国代表性调查
+        fact: "英国 1,173 名成年人的调查中，6.1% 在三年内做过消费品创新，17% 的创新扩散给了其他人。",
+        boundary: "这项调查在生成式 AI 出现之前，不能说明 AI 已经造成的效果；多数原型不会扩散。",
+        source: "数字来自 von Hippel、de Jong 和 Flowers 的英国调查（Management Science 2012）；" + FLIP_NOTE,
+      },
+    ],
+  },
+
+  participation: {
+    title: "参与成本：潜在需求怎样变成真实参与",
+    items: [
+      {
+        tab: "变化前",
+        lead: "供给已经存在，语言、术语、学习曲线和操作复杂度把人挡在外面。",
+        boundary: "替人做完会损害撤走后的表现；完成活动不等于获得能力。",
+        source: FLIP_NOTE,
+      },
+      {
+        tab: "变化后",
+        lead: "AI 当解释者、教练、翻译和代理，降低发现、学习和操作门槛，原本不会发生的交易和活动参与开始出现。",
+        rows: [
+          ["成本变化", "已有供给的发现、理解和使用成本下降", true],
+          ["结果", "潜在需求表现为真实交易与参与"],
+        ],
+        // 来源：Brynjolfsson, Hui & Liu, Management Science 2019（10.9%）；Bastani et al., PNAS 2025（48%、17%）
+        fact: "eBay 新的机器翻译系统使平台出口增加 10.9%。数学课堂实验里，练习时使用普通 GPT 的学生表现提高 48%，撤掉 AI 后比从未使用的对照组低 17%。",
+        boundary: "要参与能力留在用户身上，AI 需要提示和要求练习，并且用完能撤走。",
+        source: "数字来自 Brynjolfsson、Hui 和 Liu 的 eBay 研究（2019 正式版），以及 Bastani 等人的高中生数学课堂实验（PNAS 2025）；" + FLIP_NOTE,
+      },
+    ],
+  },
+
+  ledgers: {
+    title: "同一笔 AI 投入，记成两件不同的事",
+    items: [
+      {
+        tab: "替代",
+        lead: "这条路径真实、直接，也可能为扩张释放资源；问题在于它常被当成唯一收益。",
+        rows: [
+          ["首要目标", "同一产出使用更少人力"],
+          ["技术动作", "替代旧流程中的可编码任务"],
+          ["组织动作", "压缩流程、重排岗位、减少单位人工投入"],
+          ["衡量指标", "单位成本、处理时长、人均产出"],
+          ["人的位置", "保留异常处理，或退出被自动化的环节"],
+          ["主要代价", "收益可能集中，劳动议价能力承压"],
+        ],
+        factLabel: "只看这一项指标的后果",
+        fact: "如果只考核“少了多少人”，组织会忽略新产品、新用户与互补流程的价值。",
+        // 来源：Acemoglu & Restrepo, Journal of Political Economy 2020（工业机器人）
+        source: "历史参照：美国通勤区每千名工人多一台工业机器人，就业人口比下降 0.2 个百分点，工资下降 0.42%（Acemoglu 和 Restrepo 2020，对象是工业机器人，不是生成式 AI）。",
+      },
+      {
+        tab: "扩大生产",
+        lead: "同一套模型被接入原型、学习、验证和分发机制，收益开始超出旧任务的成本表。",
+        rows: [
+          ["首要目标", "让更多项目、产品和参与发生"],
+          ["技术动作", "扩大执行带宽，降低互补能力与参与成本"],
+          ["组织动作", "投资新流程、新产品、学习和分发机制"],
+          ["衡量指标", "新启动项目、新产品类型、自用原型、首次参与者"],
+          ["人的位置", "选题、组合、验证、承担责任"],
+          ["主要代价", "低质供给增加，验证、责任与分配成为新瓶颈"],
+        ],
+        factLabel: "只看这一项指标的后果",
+        fact: "如果考核的是“有什么新事情发生了”，自动化释放出来的资源就会被投到新事情上。",
+        // 来源：Brynjolfsson, Hui & Liu, Management Science 2019（10.9%）
+        source: "因果参照：eBay 新的机器翻译系统使平台出口增加 10.9%（Brynjolfsson、Hui 和 Liu 2019 正式版）。两条路径的对照是作者的分析框架。",
+      },
+    ],
+  },
+
+  evidence: {
+    title: "四条边界，数字能说到哪一步",
+    items: [
+      {
+        tab: "能力边界",
+        big: "−19%",
+        lead: "在 AI 能力边界外的复杂管理任务上，使用 AI 的人给出正确答案的可能性下降。",
+        rows: [
+          ["同一实验的另一面", "758 名知识工作者，在边界内的 18 项任务上完成量多 12.2%，速度快 25.1%"],
+        ],
+        // 来源：Dell'Acqua et al., Navigating the Jagged Technological Frontier, Organization Science 2026（摘要措辞）
+        source: "Dell’Acqua 等人，Organization Science 2026。",
+      },
+      {
+        tab: "任务到经济",
+        big: "≤0.66%",
+        lead: "按任务层面的成本节约估算，十年内全要素生产率（TFP）增幅的上限；考虑证据主要来自容易学习的任务后，预测进一步降到 0.53% 以下。",
+        rows: [
+          ["它没有计算", "所有新产品和新任务的价值，所以不是 AI 总贡献的上限"],
+          ["它反驳的是", "把一个任务提速 40%，直接换算成整个组织或宏观经济提速 40%"],
+        ],
+        // 来源：Acemoglu, The Simple Macroeconomics of AI, NBER WP 32487
+        source: "Acemoglu，NBER 工作论文 32487。",
+      },
+      {
+        tab: "供给到需求",
+        big: "供给 ≠ 需求",
+        lead: "用户是否真有问题、是否愿意付出时间与金钱、产品是否可信，都不能由生成成本下降代替回答。",
+        rows: [
+          ["更多原型意味着", "更多试错，不等于更高成功率"],
+          ["瓶颈转向", "注意力、分发、验证和责任"],
+        ],
+        source: "这一条边界文中没有给出量化估计。",
+      },
+      {
+        tab: "参与机会",
+        big: "机会 ≠ 平等",
+        lead: "消费者创新者更偏高学历和具有技术教育的人群。",
+        rows: [
+          ["AI 之外仍分布不均的", "设备、时间、数据、既有技能和承担失败的能力"],
+          ["更大的提效不保证", "新手获得更大议价权；没有新任务和所有权安排，提效可能与收益集中并存"],
+        ],
+        // 来源：von Hippel, Ogawa & de Jong, The Age of the Consumer-Innovator, MIT SMR
+        source: "von Hippel、Ogawa 和 de Jong，MIT Sloan Management Review。",
+      },
+    ],
+  },
+};
+
+function renderBlock(id, index) {
+  const root = document.getElementById(id);
+  const block = BLOCKS[id];
+  const item = block.items[index];
+  root.querySelectorAll(".controls button").forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(i === index));
+  });
+  root.querySelector(".block-body").innerHTML = [
+    item.big ? `<p class="big">${item.big}</p>` : "",
+    item.lead ? `<p class="lead">${item.lead}</p>` : "",
+    item.rows && item.rows.length
+      ? `<dl class="rows">${item.rows.map(([k, v, isChange]) => `<div class="row${isChange ? " is-change" : ""}"><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`
+      : "",
+    item.fact ? `<p class="fact"><span class="label">${item.factLabel || "证据"}</span>${item.fact}</p>` : "",
+    item.boundary ? `<p class="boundary"><span class="label">边界</span>${item.boundary}</p>` : "",
+    item.source ? `<p class="src">${item.source}</p>` : "",
+  ].join("");
+}
+
+document.querySelectorAll(".block[data-key]").forEach((root) => {
+  const id = root.dataset.key;
+  const block = BLOCKS[id];
+  const index = Number(root.dataset.default || 0);
+  root.innerHTML = `<h3>${block.title}</h3><div class="controls" role="group" aria-label="${block.title}"></div><div class="block-body" aria-live="polite"></div>`;
+  const controls = root.querySelector(".controls");
+  block.items.forEach((item, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.tab;
+    button.addEventListener("click", () => renderBlock(id, i));
+    controls.appendChild(button);
+  });
+  renderBlock(id, index);
+});
+</script>
+</body>
+</html>
