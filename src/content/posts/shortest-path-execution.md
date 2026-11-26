@@ -1,15 +1,6 @@
----
-title: "归档四个动作，Qwen 花了 2.5 小时没做完，DeepSeek 20 分钟交差"
-date: "2026-11-26"
-category: "tech"
-tags: ["源码分析", "模型方法论"]
-summary: "归档四个动作，Qwen 32 条消息没执行一步，DeepSeek 54 次 Bash 20 分钟交差；差别不在智商在于动手"
-interactive: true
-review_project: "模型方法论"
----
+# 归档四个动作，Qwen 花了 2.5 小时没做完，DeepSeek 20 分钟交差
 
 > 同一条指令、同一批文件、同一个起点。Qwen 自己设计了 6 批次计划，一个文件没动。DeepSeek 调了数据管理器，20 分钟提交。
-> 交互版：见同目录 interactive.html ｜ 实验资料：assets/
 
 ## 一、什么事
 
