@@ -83,7 +83,9 @@ DeepSeek 直接调数据管理器。规则在它脚本里，调完就跑，跑�
 
 Qwen 校验 7,418 个文件、判定 26 个 json 快照，这些分析是对的。它缺的不是智商，是把分析转化为动作的意愿和速度。
 
-把视角拉远。近期 OpenAI 与 Claude 用 AI 大模型解决了诸多数学难题，其中不乏七大数学猜想。国内开源模型也不相上下 [3]。智能已经到了边际效应递减的阶段——在能够创造利润的区间，现有模型的智能完全足够。
+把视角拉远。2026 年 5 月，OpenAI 的一个通用推理模型证伪了 Erdős 在 1946 年提出的单位距离猜想：平面里 n 个点，单位距离点对数的增长可以超过此前被认为最优的方格构造。证明由外部数学家核查，Tim Gowers 说，如果这是人写的论文投给 Annals of Mathematics，他会直接建议接收 [4]。智能的上限确实还在抬高。
+
+我的判断是，在能够创造利润的日常工作区间，现有模型的智能已经够用。继续往上加，交付结果的改善在变小。
 
 智能仍然重要，只是用在不同的阶段。陌生问题需要它找办法：这段代码为什么这样写，这个报错从哪里查，几种架构各有什么后遗症。办法确定以后，剩下的工作应该进入执行，不必每处理一批文件都重新论证一次。
 
@@ -105,11 +107,13 @@ Astra 那段只有我的操作记录，没有会话日志，因而只能确认�
 
 这部分人工补写不能藏在 20.1 分钟里。那个数字只算到提交；如果交付标准要求一份能交接的文档，后续整理的时间也要算进去。自己用，短板可以接受；交给别人长期维护，格式和分类依据就是实际成本。
 
-## 七、效率没有榜单
+## 七、榜单上缺的那个数字
 
 智能有一套现成的比较办法：MMLU、GPQA、数学奥林匹克、代码通过率。分数涨了，厂商就能开发布会、更新排行榜。
 
-效率没有。没有一个基准说：这是一个四步任务，输入相同，token 预算固定，谁最短时间做完？
+效率最接近的现有测量是 METR 的时间地平线：模型能以 50% 的成功率完成的任务，对应人类专家需要多久才能做完，这个时长按他们的测量在持续翻倍 [5]。Terminal-Bench 的榜单也开始列出 token 总量和成本，和成功率放在一起 [6]。DeepSeek 自己在 V3.2 报告里把「高计算效率」和推理、agent 性能并列写进摘要，不过那里的效率指算力和长上下文开销 [7]。
+
+这些都不是我要的那个数字：同一个任务、同一份输入、固定 token 预算，谁做得最快，中间让我介入几次。METR 测的是能完成的任务长度上限，不比较同一任务的完成快慢；Terminal-Bench 按成功率排名，token 和成本是整轮评测的总和，看不出哪一步绕了路、哪一步在等人回复。
 
 要量这件事，实验条件得写得比「让 AI 整理一下目录」细得多：
 
@@ -131,8 +135,15 @@ Astra 那段只有我的操作记录，没有会话日志，因而只能确认�
 
 以后再看新模型发布，我还会关心它能解什么难题，也会多问一句：给它同样的文件、同样的工具和 token 预算，它能不能少让我裁决几次，直接把结果写到磁盘上。这个问题今天还没有一张排行榜替我回答。
 
-## 参考资料
+## 实验材料
 
 [1] Qwen4-Max 任务记录：桌面 Agent 客户端任务库元数据（墙钟跨度 27h46m、32 条消息、终态用户取消）+ 磁盘任务记录文件（盘点、校验、快照判定、4 分叉、6 批次计划）。compact 次数与 token 消耗缺失（客户端未落会话日志）。证据摘要：`assets/evidence-agent-report.txt` 第 1–15 行。
 [2] DeepSeek CLI 会话日志：jsonl，17:52–18:12，逐条工具调用与 token 统计。证据摘要：`assets/evidence-agent-report.txt` 第 16–28 行。
 [3] 用户操作记录与口述：起点指令（脱敏）、文件区域恢复、取消操作、截图质问原话（脱敏）、产出质量评价、日常模型使用习惯。Astra 段（>1h，完成，格式更清晰）为口述，无日志。
+
+## 参考资料
+
+[4] OpenAI, "An OpenAI model has disproved a central conjecture in discrete geometry", 2026-05-20. 含证明原文、外部数学家 companion paper 与模型 CoT 节选。https://openai.com/index/model-disproves-discrete-geometry-conjecture/
+[5] METR, "Task-Completion Time Horizons of Frontier AI Models"（2026-09-08 更新）与论文 "Measuring AI Ability to Complete Long Software Tasks", arXiv:2503.14499. https://metr.org/time-horizons/ · https://arxiv.org/abs/2503.14499
+[6] Terminal-Bench 4.1 官方榜单：按 resolution rate 排名，同时公布 total tokens 与 cost。https://www.tbench.ai/
+[7] DeepSeek-AI, "DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models", arXiv:2512.02556. 摘要提出兼顾计算效率与推理、agent 性能。https://arxiv.org/abs/2512.02556
