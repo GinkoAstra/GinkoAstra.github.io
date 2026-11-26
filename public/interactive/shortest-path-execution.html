@@ -88,7 +88,7 @@ h1 { font-size: 1.4rem; margin-bottom: 0.5rem; color: #fff; }
   <div class="step-note" id="step-note"></div>
 </div>
 
-<div id="ledger" style="display:none">
+<div id="ledger">
   <div class="ledger">
     <div class="ledger-card qwen">
       <h3>Qwen4-Max（桌面客户端）</h3>
@@ -124,7 +124,7 @@ h1 { font-size: 1.4rem; margin-bottom: 0.5rem; color: #fff; }
   <p class="source-note">来源：[1] Qwen 任务库元数据；[2] DeepSeek CLI jsonl（17:52–18:12）；[3] 用户口述。两次输入完全相同，文件区域已恢复。</p>
 </div>
 
-<div id="thesis" style="display:none">
+<div id="thesis">
   <div class="thesis-point">
     <div class="q">智能还是问题吗？</div>
     <div class="a">OpenAI / Claude 解七大数学猜想，国内开源模型不相上下。三年前怀疑 AI 智商，现在没人怀疑了。</div>
@@ -228,9 +228,7 @@ function nextStep() { if (currentStep < STEPS.length - 1) { currentStep++; rende
 function prevStep() { if (currentStep > 0) { currentStep--; renderStep(); } }
 
 function showBlock(id) {
-  ['stepper','ledger','thesis'].forEach(b => {
-    document.getElementById(b).style.display = b === id ? '' : 'none';
-  });
+  document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
   document.querySelectorAll('.tab').forEach((t, i) => {
     t.classList.toggle('active', ['stepper','ledger','thesis'][i] === id);
   });
