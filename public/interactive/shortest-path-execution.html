@@ -143,24 +143,47 @@ try {
 </div>
 
 <div id="thesis">
-  <div class="thesis-point">
-    <div class="q">智能还是问题吗？</div>
-    <div class="a">OpenAI / Claude 解七大数学猜想，国内开源模型不相上下。三年前怀疑 AI 智商，现在没人怀疑了。</div>
-  </div>
-  <div class="thesis-point">
-    <div class="q">工作的人关心什么？</div>
-    <div class="a">不是楼阁上的数学难题。是我用的 AI 能不能高效帮我干完活。</div>
-  </div>
-  <div class="thesis-point">
-    <div class="q">这次归档说明了什么？</div>
-    <div class="a">Qwen 校验 7,418 个文件、判定 26 个 json——分析能力够了。缺的不是智商，是把分析转化为动作的意愿和速度。</div>
-  </div>
-  <div class="thesis-point">
-    <div class="q">瓶颈在哪？</div>
-    <div class="a">模型能不能做对，已经不是瓶颈。愿不愿意直接做、多快做完、中间绕不绕路，才是。</div>
-  </div>
-  <div class="thesis-highlight">判断：智能已到边际效应递减。在能创造利润的区间，现有模型智能完全足够。高效是接下来的蓝海。</div>
-  <p class="source-note">来源：[3] 用户判断。数学进展为公开报道概述，非本文实测。</p>
+  <svg viewBox="0 0 640 320" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;font-family:Inter,-apple-system,'PingFang SC',sans-serif;">
+    <!-- 坐标轴 -->
+    <line x1="60" y1="270" x2="610" y2="270" stroke="var(--text-faint)" stroke-width="1"/>
+    <line x1="60" y1="270" x2="60" y2="30" stroke="var(--text-faint)" stroke-width="1"/>
+    <text x="335" y="305" fill="var(--text-dim)" font-size="11" text-anchor="middle">模型能力投入方向 →</text>
+    <text x="25" y="150" fill="var(--text-dim)" font-size="11" text-anchor="middle" transform="rotate(-90 25 150)">工作产出价值 →</text>
+
+    <!-- 智能曲线：陡升后平坦（边际递减） -->
+    <path d="M 60 270 C 120 260, 160 180, 220 100 C 260 55, 320 42, 400 38 C 480 35, 560 34, 610 33"
+          fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- 智能曲线标注 -->
+    <circle cx="220" cy="100" r="4" fill="var(--amber)"/>
+    <text x="230" y="92" fill="var(--amber)" font-size="10">七大数学猜想</text>
+    <circle cx="450" cy="36" r="4" fill="var(--amber)"/>
+    <text x="460" y="28" fill="var(--amber)" font-size="10">智能已够（边际递减）</text>
+
+    <!-- 效率曲线：持续上升 -->
+    <path d="M 60 270 C 150 265, 250 250, 350 220 C 450 185, 530 140, 610 90"
+          fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 3"/>
+    <!-- 效率曲线标注 -->
+    <circle cx="350" cy="220" r="4" fill="var(--green)"/>
+    <text x="360" y="212" fill="var(--green)" font-size="10">归档：20 min vs 2.5 h</text>
+    <circle cx="580" cy="100" r="4" fill="var(--green)"/>
+    <text x="500" y="82" fill="var(--green)" font-size="10">高效 = 蓝海</text>
+
+    <!-- 蓝海区域：两条曲线右侧的差距 -->
+    <path d="M 450 36 C 500 35, 560 34, 610 33 L 610 90 C 530 140, 490 165, 450 185 Z"
+          fill="var(--green)" opacity="0.08"/>
+    <text x="545" y="62" fill="var(--green)" font-size="11" font-weight="600" text-anchor="middle">差距 = 利润空间</text>
+
+    <!-- 当前位置标记 -->
+    <line x1="450" y1="36" x2="450" y2="185" stroke="var(--text-faint)" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="450" y="200" fill="var(--text-dim)" font-size="10" text-anchor="middle">← 你现在在这里</text>
+
+    <!-- 图例 -->
+    <line x1="80" y1="315" x2="110" y2="315" stroke="var(--amber)" stroke-width="2.5"/>
+    <text x="115" y="319" fill="var(--text-dim)" font-size="10">智能（推理/分析/理解）</text>
+    <line x1="300" y1="315" x2="330" y2="315" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="6 3"/>
+    <text x="335" y="319" fill="var(--text-dim)" font-size="10">效率（直接做/快做完/不绕路）</text>
+  </svg>
+  <p class="source-note">来源：[3] 用户判断。曲线为示意，非实测数据。数学进展为公开报道概述。</p>
 </div>
 
 <script>
