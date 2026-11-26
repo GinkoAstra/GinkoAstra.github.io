@@ -87,7 +87,6 @@ try {
 
 <div id="standalone-nav">
 <h1>归档四个动作：Qwen vs DeepSeek</h1>
-<p class="subtitle">同一条指令、同一批文件、同一个起点。一个去替代数据管理器，一个去调用它。</p>
 <div class="tabs">
   <button class="tab active" onclick="showBlock('stepper')">动作步进器</button>
   <button class="tab" onclick="showBlock('ledger')">数字账本</button>
@@ -103,7 +102,6 @@ try {
     <button class="step-btn" onclick="nextStep()">下一步 →</button>
   </div>
   <div class="step-content" id="step-content"></div>
-  <div class="step-note" id="step-note"></div>
 </div>
 
 <div id="ledger">
@@ -139,7 +137,6 @@ try {
       <div class="bar-track" style="margin-top:4px"><div class="bar-fill deepseek" style="width:13.4%">DeepSeek 20 min</div></div>
     </div>
   </div>
-  <p class="source-note">两次输入完全相同，文件区域已恢复。</p>
 </div>
 
 <div id="thesis">
@@ -183,7 +180,6 @@ try {
     <line x1="300" y1="315" x2="330" y2="315" stroke="var(--green)" stroke-width="2.5" stroke-dasharray="6 3"/>
     <text x="335" y="319" fill="var(--text-dim)" font-size="10">效率（直接做/快做完/不绕路）</text>
   </svg>
-  <p class="source-note">曲线为示意，非实测数据。</p>
 </div>
 
 <script>
@@ -202,7 +198,7 @@ const STEPS = [
       { text: "调用数据管理器 Agent", status: "done" },
       { text: "数据管理器内已有分类规则", status: "done" }
     ],
-    note: "两者都完成了扫描。Qwen 自己逐个校验，DeepSeek 调数据管理器读现成规则。指令里写了'调用数据管理器'，Qwen 没调。"
+    note: ""
   },
   {
     title: "动作 2：确认处理方式，创建记录",
@@ -217,7 +213,7 @@ const STEPS = [
       { text: "Edit 23 次修改/创建脚本和记录", status: "done" },
       { text: "Write 1 次写记录", status: "done" }
     ],
-    note: "Qwen 把自己当成了数据管理器：自己设计规则、自己规划步骤、等用户确认。DeepSeek 让数据管理器干它该干的事。"
+    note: ""
   },
   {
     title: "动作 3：执行操作",
@@ -230,7 +226,7 @@ const STEPS = [
       { text: "文件操作由数据管理器 Agent 完成", status: "done" },
       { text: "DeepSeek 自身裸文件操作 = 0", status: "done" }
     ],
-    note: "Qwen 从未执行任何文件操作。DeepSeek 的 54 次 Bash 是在和数据管理器交互，20 分钟里线性推进。"
+    note: ""
   },
   {
     title: "动作 4：整理记录，提交",
@@ -243,7 +239,7 @@ const STEPS = [
       { text: "md 格式不够清楚（用户评价）", status: "done" },
       { text: "目录结构不如 Astra 清晰", status: "done" }
     ],
-    note: "DeepSeek 完成了但'不够好'：md 更像操作日志而非协议文档。自己回头查够了，交给别人维护不够。"
+    note: ""
   }
 ];
 
@@ -262,7 +258,6 @@ function renderStep() {
     <div class="model-col qwen"><h3>Qwen4-Max</h3><ul class="action-list">${renderList(s.qwen)}</ul></div>
     <div class="model-col deepseek"><h3>DeepSeek</h3><ul class="action-list">${renderList(s.deepseek)}</ul></div>
   `;
-  document.getElementById('step-note').textContent = s.note;
 }
 
 function nextStep() { if (currentStep < STEPS.length - 1) { currentStep++; renderStep(); } }
