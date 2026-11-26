@@ -103,6 +103,20 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
             <button class="btn" data-state="changes_requested">标记待改</button>
             <button class="btn primary" data-state="approved">批准</button>
             {page.status.opened && page.status.state !== "merged" && page.status.state !== "published" && (
+              <label class="model-pick" title="仅影响下一次 review-agent 运行；不传 --model 时跟随 CLI 全局默认">
+                <span>下次评审模型</span>
+                <select id="reviewModel" aria-label="评审 Agent 模型">
+                  <option value="" selected={!page.status.model}>跟随全局默认</option>
+                  {page.models.map((m) => (
+                    <option value={m} selected={page.status.model === m}>{m}</option>
+                  ))}
+                  {page.status.model && !page.models.includes(page.status.model) && (
+                    <option value={page.status.model} selected>{page.status.model}</option>
+                  )}
+                </select>
+              </label>
+            )}
+            {page.status.opened && page.status.state !== "merged" && page.status.state !== "published" && (
               <button
                 class="btn"
                 id="finishBtn"
@@ -125,6 +139,7 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
             >
               Agent {runLabel(page.run.status)}
               {page.run.commit ? ` · commit ${page.run.commit}` : ""}
+              {page.run.model ? ` · 模型 ${page.run.model}` : " · 模型 全局默认"}
               {page.run.feedbackIds?.length ? ` · ${page.run.feedbackIds.length} 条反馈` : ""}
               {page.runLog && (
                 <details>
@@ -322,6 +337,26 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
     const editor = $("#md-editor");
     const saveNote = $("#saveNote");
     const editNote = $("#editNote");
+    const modelSelect = $("#reviewModel");
+    let savedModel = modelSelect?.value;
+
+    if (modelSelect) {
+      modelSelect.addEventListener("change", async () => {
+        const value = modelSelect.value;
+        modelSelect.disabled = true;
+        try {
+          note(saveNote, "保存模型…");
+          await api("model", { model: value });
+          savedModel = value;
+          note(saveNote, value ? `下次评审使用 ${value}` : "下次评审跟随全局默认");
+        } catch (error) {
+          modelSelect.value = savedModel;
+          note(saveNote, `模型保存失败：${error.message}`, true);
+        } finally {
+          modelSelect.disabled = false;
+        }
+      });
+    }
 
     // tabs
     const tabs = [...document.querySelectorAll("[data-tab]")];
@@ -414,16 +449,18 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
       if (finishBtn.dataset.run === "starting" || finishBtn.dataset.run === "running") pollRun();
       finishBtn.addEventListener("click", async () => {
         const count = Number(finishBtn.dataset.count || 0);
+        const model = modelSelect?.value;
+        const modelLabel = model || "全局默认模型";
         const question = count
-          ? `将启动 review-agent 处理 ${count} 条未解决反馈，会调用模型，可能几分钟。继续？`
-          : "没有未解决反馈，将让 review-agent 做一次自检。会调用模型。继续？";
+          ? `将使用 ${modelLabel} 启动 review-agent 处理 ${count} 条未解决反馈，会调用模型，可能几分钟。继续？`
+          : `没有未解决反馈，将使用 ${modelLabel} 让 review-agent 做一次自检。会调用模型。继续？`;
         if (!confirm(question)) return;
         finishBtn.disabled = true;
         try {
           note(saveNote, "保存草稿…");
           if (editor?.value) await api("save", { markdown: editor.value });
           note(saveNote, "启动 Agent…");
-          await api("finish", {});
+          await api("finish", modelSelect ? { model: modelSelect.value } : {});
           finishBtn.textContent = "Agent 运行中…";
           pollRun();
         } catch (error) {
@@ -639,6 +676,30 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
     gap: 10px;
     flex-wrap: wrap;
     margin-top: 16px;
+  }
+  .model-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    color: var(--text-faint);
+  }
+  .model-pick select {
+    max-width: 210px;
+    padding: 6px 26px 6px 8px;
+    background: var(--panel-solid);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    font: inherit;
+    letter-spacing: 0;
+  }
+  .model-pick select:hover,
+  .model-pick select:focus {
+    border-color: var(--accent);
+    outline: none;
   }
   .btn {
     padding: 7px 14px;
@@ -901,5 +962,7 @@ const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ");
     .hub-grid { grid-template-columns: minmax(0, 1fr); }
     .review-iframe { height: 70vh; }
     .src-tag { width: 100%; margin-left: 0; }
+    .model-pick { width: 100%; }
+    .model-pick select { flex: 1; max-width: none; min-width: 0; }
   }
 </style>

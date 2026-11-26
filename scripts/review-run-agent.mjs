@@ -115,9 +115,12 @@ async function main() {
   await patchMeta({ status: "running", pid: process.pid });
 
   const log = createWriteStream(meta.logPath, { flags: "a" });
-  log.write(`[run ${runId}] ${new Date().toISOString()} start · feedback=${feedback.length}\n`);
+  log.write(
+    `[run ${runId}] ${new Date().toISOString()} start · feedback=${feedback.length} · model=${meta.model ?? "cli-default"}\n`,
+  );
   const args = [
     "-p",
+    ...(meta.model ? ["--model", meta.model] : []),
     "--agent",
     "review-agent",
     "--permission-mode",

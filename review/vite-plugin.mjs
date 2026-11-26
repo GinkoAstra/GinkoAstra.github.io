@@ -8,6 +8,7 @@ import {
   readRunLog,
   resolveFeedback,
   saveArticle,
+  setChannelModel,
   setState,
   sourceInteractivePath,
   startAgentRun,
@@ -104,7 +105,12 @@ export function reviewApi() {
           }
 
           if (url.pathname === "/api/review/finish") {
-            send(res, 200, { run: await startAgentRun(payload.slug) });
+            send(res, 200, { run: await startAgentRun(payload.slug, payload.model) });
+            return;
+          }
+
+          if (url.pathname === "/api/review/model") {
+            send(res, 200, { channel: await setChannelModel(payload.slug, payload.model) });
             return;
           }
 

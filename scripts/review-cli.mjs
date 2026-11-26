@@ -16,6 +16,7 @@ import {
   resolveFeedback,
   saveArticle,
   setState,
+  syncChannel,
   worktreePath,
 } from "../review/core.mjs";
 
@@ -31,6 +32,7 @@ function usage() {
   open <slug>             创建 review/<slug> 分支与 worktree
   where <slug>            打印 worktree / 文章路径
   save <slug> <file|->    用文件或 stdin 覆盖文章（自动提交）
+  sync <slug>            把 .review/sources 的改动三方合并进 worktree
   commit <slug> [msg]     提交 worktree 中的现有改动
   reply <slug> <text>     以 agent 身份追加通道消息
   resolve <slug> <id>     标记反馈已解决
@@ -92,6 +94,11 @@ async function main() {
     const [slug, file] = args;
     const markdown = file === "-" ? await readStdin() : await fs.readFile(file, "utf8");
     console.log(JSON.stringify(await saveArticle(slug, markdown), null, 2));
+    return;
+  }
+
+  if (cmd === "sync") {
+    console.log(JSON.stringify(await syncChannel(args[0]), null, 2));
     return;
   }
 

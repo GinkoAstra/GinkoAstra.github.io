@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "@astrojs/markdown-remark";
@@ -15,10 +16,36 @@ export const REVIEW_DIR = path.join(ROOT, ".review");
 export const SOURCES_DIR = path.join(REVIEW_DIR, "sources");
 export const FEEDBACK_DIR = path.join(REVIEW_DIR, "feedback");
 export const RUNS_DIR = path.join(REVIEW_DIR, "runs");
+export const BACKUPS_DIR = path.join(REVIEW_DIR, "backups");
 // worktree 放在仓库外，避免 Vite 监听 29 份 tsconfig/package.json 后反复重启
 export const WORKTREES_DIR = path.resolve(ROOT, "../Blog-review/worktrees");
 export const MANIFEST_PATH = path.join(REVIEW_DIR, "channels.json");
 export const MAIN_BRANCH = "main";
+
+const REVIEW_CLI = process.env.QODERCLI || "qodercli";
+const MODEL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/+-]{0,63}$/;
+let modelCache = { at: 0, models: [] };
+
+export async function listReviewModels() {
+  if (modelCache.models.length && Date.now() - modelCache.at < 5 * 60_000) {
+    return modelCache.models;
+  }
+  try {
+    const { stdout } = await exec(REVIEW_CLI, ["--list-models"], {
+      cwd: ROOT,
+      timeout: 10_000,
+      maxBuffer: 1024 * 1024,
+    });
+    const models = stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && line !== "MODEL" && MODEL_NAME_RE.test(line));
+    modelCache = { at: Date.now(), models };
+  } catch {
+    modelCache = { at: Date.now(), models: [] };
+  }
+  return modelCache.models;
+}
 
 export const STATES = [
   "pending",
@@ -67,6 +94,7 @@ async function ensureDirs() {
     fs.mkdir(SOURCES_DIR, { recursive: true }),
     fs.mkdir(FEEDBACK_DIR, { recursive: true }),
     fs.mkdir(RUNS_DIR, { recursive: true }),
+    fs.mkdir(BACKUPS_DIR, { recursive: true }),
     fs.mkdir(WORKTREES_DIR, { recursive: true }),
   ]);
 }
@@ -147,26 +175,91 @@ function insertInteractiveMarker(body) {
   return `${body.trimEnd()}\n\n${block}`;
 }
 
+function frontmatterDate(markdown) {
+  const fm = parseFrontmatter(markdown, { frontmatter: "remove" }).frontmatter ?? {};
+  const value = fm.date instanceof Date ? fm.date.toISOString().slice(0, 10) : String(fm.date ?? "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+}
+
+function renderFrontmatter({
+  title,
+  date,
+  category = "tech",
+  tags,
+  summary,
+  interactive = false,
+  reviewProject = "",
+}) {
+  return [
+    "---",
+    `title: ${yamlString(title)}`,
+    `date: ${yamlString(date)}`,
+    `category: ${yamlString(category)}`,
+    `tags: [${tags.map(yamlString).join(", ")}]`,
+    `summary: ${yamlString(summary)}`,
+    `interactive: ${interactive}`,
+    `review_project: ${yamlString(reviewProject)}`,
+    "---",
+    "",
+  ].join("\n");
+}
+
 function composeArticle({ title, date, summary, project, body, hasInteractive = false }) {
   const projects = project
     .split("×")
     .map((s) => s.trim())
     .filter(Boolean);
-  const tags = ["源码分析", ...projects];
-  return [
-    "---",
-    `title: ${yamlString(title)}`,
-    `date: ${yamlString(date)}`,
-    'category: "tech"',
-    `tags: [${tags.map(yamlString).join(", ")}]`,
-    `summary: ${yamlString(summary)}`,
-    `interactive: ${hasInteractive}`,
-    `review_project: ${yamlString(project)}`,
-    "---",
-    "",
-    hasInteractive ? insertInteractiveMarker(body) : body.trim(),
-    "",
-  ].join("\n");
+  const frontmatter = renderFrontmatter({
+    title,
+    date,
+    tags: ["源码分析", ...projects],
+    summary,
+    interactive: hasInteractive,
+    reviewProject: project,
+  });
+  return `${frontmatter}${hasInteractive ? insertInteractiveMarker(body) : body.trim()}\n`;
+}
+
+// 生产线 index.md 是 H1 + 正文，且可能被直接覆盖进评审通道；
+// 读、存、同步前统一补回 Blog frontmatter，避免校验直接失败
+function normalizeBlogMarkdown(markdown, channel) {
+  const parsed = parseFrontmatter(markdown, { frontmatter: "remove" });
+  const fm = parsed.frontmatter ?? {};
+  const h1 = parsed.content.match(/^#\s+(.+)\n?/);
+  const missing = ["title", "date", "category", "summary"].some(
+    (key) => !fm[key] || typeof fm[key] !== "string",
+  );
+  if (!missing && !/^#\s+/m.test(parsed.content)) return markdown;
+
+  const title =
+    (typeof fm.title === "string" && fm.title) || h1?.[1]?.trim() || channel.title || "";
+  if (!title) return markdown;
+
+  const rawDate = fm.date instanceof Date ? fm.date.toISOString().slice(0, 10) : String(fm.date ?? "");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? rawDate
+    : String(channel.createdAt ?? channel.openedAt ?? "").slice(0, 10) ||
+      new Date().toISOString().slice(0, 10);
+  const category = ["project", "tech", "math"].includes(fm.category) ? fm.category : "tech";
+  const project =
+    (typeof fm.review_project === "string" && fm.review_project) || channel.project || "";
+  const tags =
+    Array.isArray(fm.tags) && fm.tags.length
+      ? fm.tags.map(String)
+      : ["源码分析", ...project.split("×").map((s) => s.trim()).filter(Boolean)];
+  const summary = (typeof fm.summary === "string" && fm.summary) || channel.summary || "";
+  const interactive =
+    typeof fm.interactive === "boolean" ? fm.interactive : parsed.content.includes(":::interactive");
+  const body = h1 ? parsed.content.replace(/^#\s+.+\n+/, "") : parsed.content;
+  return `${renderFrontmatter({
+    title,
+    date,
+    category,
+    tags,
+    summary,
+    interactive,
+    reviewProject: project,
+  })}${body}`;
 }
 
 export async function importChannels() {
@@ -193,7 +286,18 @@ export async function importChannels() {
     const meta = summaries.get(slug);
     if (!meta) throw new Error(`${slug}: README 表格里没有主线摘要`);
     const stat = await fs.stat(indexPath);
-    const date = stat.mtime.toISOString().slice(0, 10);
+    const existing = manifest.channels[slug];
+    let date = "";
+    if (existsSync(sourceArticlePath(slug))) {
+      try {
+        date = frontmatterDate(await fs.readFile(sourceArticlePath(slug), "utf8"));
+      } catch {
+        date = "";
+      }
+    }
+    // 源稿被生产线格式覆盖后 frontmatter 会丢，优先沿用通道创建日而不是文件 mtime
+    date ||= String(existing?.createdAt ?? existing?.openedAt ?? "").slice(0, 10);
+    date ||= stat.mtime.toISOString().slice(0, 10);
     const interactiveSrc = path.join(postsDir, slug, "interactive.html");
     const hasInteractive = existsSync(interactiveSrc);
     const article = composeArticle({
@@ -210,7 +314,6 @@ export async function importChannels() {
       await fs.copyFile(interactiveSrc, sourceInteractivePath(slug));
     }
 
-    const existing = manifest.channels[slug];
     manifest.channels[slug] = {
       slug,
       title,
@@ -220,6 +323,7 @@ export async function importChannels() {
       branch: channelBranch(slug),
       worktree: path.relative(ROOT, worktreePath(slug)),
       state: existing?.state ?? "pending",
+      model: existing?.model ?? null,
       createdAt: existing?.createdAt ?? now(),
       openedAt: existing?.openedAt ?? null,
       approvedAt: existing?.approvedAt ?? null,
@@ -230,7 +334,19 @@ export async function importChannels() {
   }
 
   await writeManifest(manifest);
-  return { imported, total: Object.keys(manifest.channels).length };
+
+  const synced = [];
+  for (const slug of Object.keys(manifest.channels)) {
+    if (["merged", "published"].includes(manifest.channels[slug].state)) continue;
+    if (!(await isOpen(slug))) continue;
+    try {
+      synced.push(await syncChannel(slug, { commit: false }));
+    } catch (error) {
+      synced.push({ slug, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  return { imported, total: Object.keys(manifest.channels).length, synced };
 }
 
 export async function openChannel(slug) {
@@ -285,7 +401,7 @@ export async function readArticle(slug) {
   const wtArticle = articlePathIn(worktreePath(slug), slug);
   const file = (await isOpen(slug)) ? wtArticle : sourceArticlePath(slug);
   return {
-    markdown: await fs.readFile(file, "utf8"),
+    markdown: normalizeBlogMarkdown(await fs.readFile(file, "utf8"), channel),
     fromWorktree: file === wtArticle,
     channel,
   };
@@ -311,20 +427,188 @@ export function validateMarkdown(markdown) {
   return { frontmatter: fm, body: parsed.content };
 }
 
-async function commitWorktree(slug, message) {
+async function commitWorktree(slug, message, files = [`src/content/posts/${slug}.md`]) {
   const wt = worktreePath(slug);
-  await git(["add", `src/content/posts/${slug}.md`], wt);
+  await git(["add", ...files], wt);
   const staged = await git(["diff", "--cached", "--name-only"], wt);
   if (!staged) return null;
   await git(["commit", "-m", message], wt);
   return git(["rev-parse", "--short", "HEAD"], wt);
 }
 
+function splitFrontmatter(markdown) {
+  const match = markdown.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/);
+  return match
+    ? { frontmatter: match[0], body: markdown.slice(match[0].length) }
+    : { frontmatter: "", body: markdown };
+}
+
+function timestamp() {
+  return new Date().toISOString().replace(/[:.]/g, "-");
+}
+
+async function mergeBodies(current, base, other) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "review-sync-"));
+  const files = ["current.md", "base.md", "source.md"].map((name) => path.join(dir, name));
+  await Promise.all([
+    fs.writeFile(files[0], current),
+    fs.writeFile(files[1], base),
+    fs.writeFile(files[2], other),
+  ]);
+  try {
+    const { stdout } = await exec(
+      "git",
+      [
+        "merge-file",
+        "-p",
+        "--diff3",
+        "-L",
+        "worktree",
+        "-L",
+        "import",
+        "-L",
+        "source",
+        ...files,
+      ],
+      { maxBuffer: 16 * 1024 * 1024 },
+    );
+    return { clean: true, body: stdout };
+  } catch (error) {
+    if (error.code === 1) return { clean: false, body: error.stdout };
+    throw error;
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function importBaseBody(slug) {
+  const wt = worktreePath(slug);
+  const rel = `src/content/posts/${slug}.md`;
+  const first = (await git(["log", "--reverse", "--format=%H", "--", rel], wt))
+    .split("\n")
+    .filter(Boolean)[0];
+  if (!first) return "";
+  const imported = splitFrontmatter(await git(["show", `${first}:${rel}`], wt));
+  return imported.body ? `${imported.body.replace(/\s+$/, "")}\n` : "";
+}
+
+export async function syncChannel(slug, { commit = true } = {}) {
+  const channel = await getChannel(slug);
+  if (["merged", "published"].includes(channel.state)) {
+    throw new Error(`通道状态为「${STATE_LABEL[channel.state]}」，不再同步`);
+  }
+  if (!(await isOpen(slug))) {
+    return { slug, opened: false, changed: false, strategy: "none" };
+  }
+
+  await ensureDirs();
+  const wt = worktreePath(slug);
+  const rel = `src/content/posts/${slug}.md`;
+  const wtArticle = articlePathIn(wt, slug);
+  const currentRaw = await fs.readFile(wtArticle, "utf8");
+  const sourceRaw = await fs.readFile(sourceArticlePath(slug), "utf8");
+  const currentMarkdown = normalizeBlogMarkdown(currentRaw, channel);
+  const sourceMarkdown = normalizeBlogMarkdown(sourceRaw, channel);
+  const current = splitFrontmatter(currentMarkdown);
+  const source = splitFrontmatter(sourceMarkdown);
+  if (!current.frontmatter) throw new Error("worktree 文章缺少 frontmatter");
+  if (!source.frontmatter) throw new Error(".review/sources 文章缺少 frontmatter");
+
+  const currentBody = `${current.body.replace(/\s+$/, "")}\n`;
+  const sourceBody = `${source.body.replace(/\s+$/, "")}\n`;
+  let body = currentBody;
+  let strategy = "same";
+  if (currentBody !== sourceBody) {
+    const base = await importBaseBody(slug);
+    if (base) {
+      const merged = await mergeBodies(currentBody, base, sourceBody);
+      const conflictPath = path.join(BACKUPS_DIR, `${slug}-${timestamp()}.merge.md`);
+      if (!merged.clean) {
+        await fs.writeFile(conflictPath, `${current.frontmatter}${merged.body}`);
+        throw new Error(
+          `三方合并冲突，worktree 未改动；冲突结果: ${path.relative(ROOT, conflictPath)}`,
+        );
+      }
+      body = `${merged.body.replace(/\s+$/, "")}\n`;
+      strategy = "merge";
+    } else {
+      body = sourceBody;
+      strategy = "replace";
+    }
+  }
+
+  let nextMarkdown = `${source.frontmatter}${body}`;
+  if (!nextMarkdown.endsWith("\n")) nextMarkdown += "\n";
+  const articleChanged = nextMarkdown !== currentRaw;
+  const backup = {};
+  if (articleChanged) {
+    const p = path.join(BACKUPS_DIR, `${slug}-${timestamp()}.md`);
+    await fs.writeFile(p, currentRaw);
+    backup.article = path.relative(ROOT, p);
+    await fs.writeFile(wtArticle, nextMarkdown);
+  }
+
+  let interactiveChanged = false;
+  if (existsSync(sourceInteractivePath(slug))) {
+    const nextHtml = await fs.readFile(sourceInteractivePath(slug));
+    const wtHtml = interactivePathIn(wt, slug);
+    let currentHtml = null;
+    try {
+      currentHtml = await fs.readFile(wtHtml);
+    } catch {
+      currentHtml = null;
+    }
+    if (!currentHtml || !nextHtml.equals(currentHtml)) {
+      if (currentHtml) {
+        const p = path.join(BACKUPS_DIR, `${slug}-${timestamp()}.html`);
+        await fs.writeFile(p, currentHtml);
+        backup.interactive = path.relative(ROOT, p);
+      }
+      await fs.mkdir(path.dirname(wtHtml), { recursive: true });
+      await fs.writeFile(wtHtml, nextHtml);
+      interactiveChanged = true;
+    }
+  }
+
+  const files = [];
+  if (articleChanged) files.push(rel);
+  if (interactiveChanged) files.push(`public/interactive/${slug}.html`);
+  const commitHash = files.length && commit
+    ? await commitWorktree(slug, `review(${slug}): sync from source`, files)
+    : null;
+  const pending = files.length
+    ? Boolean(await git(["status", "--porcelain", "--", ...files], wt))
+    : false;
+
+  let state = channel.state;
+  if (files.length) {
+    const manifest = await readManifest();
+    manifest.channels[slug].state = "reviewing";
+    manifest.channels[slug].syncedAt = now();
+    await writeManifest(manifest);
+    state = "reviewing";
+  }
+
+  return {
+    slug,
+    opened: true,
+    changed: files.length > 0,
+    articleChanged,
+    interactiveChanged,
+    strategy,
+    backup,
+    commit: commitHash,
+    pending,
+    state,
+  };
+}
+
 export async function saveArticle(slug, markdown) {
-  await getChannel(slug);
-  validateMarkdown(markdown);
+  const channel = await getChannel(slug);
+  const normalized = normalizeBlogMarkdown(markdown, channel);
+  validateMarkdown(normalized);
   if (!(await isOpen(slug))) await openChannel(slug);
-  await fs.writeFile(articlePathIn(worktreePath(slug), slug), markdown);
+  await fs.writeFile(articlePathIn(worktreePath(slug), slug), normalized);
   const commit = await commitWorktree(slug, `review(${slug}): manual edit`);
   const manifest = await readManifest();
   manifest.channels[slug].state = "reviewing";
@@ -397,6 +681,19 @@ export async function resolveFeedback(slug, id, resolved = true) {
     `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`,
   );
   return entries.find((e) => e.id === id);
+}
+
+export async function setChannelModel(slug, model) {
+  const channel = await getChannel(slug);
+  const value = String(model ?? "").trim();
+  if (value) {
+    const models = await listReviewModels();
+    if (!models.includes(value)) throw new Error(`未知模型: ${value}`);
+  }
+  const manifest = await readManifest();
+  manifest.channels[channel.slug].model = value || null;
+  await writeManifest(manifest);
+  return manifest.channels[channel.slug];
 }
 
 export async function setState(slug, state) {
@@ -515,12 +812,13 @@ export async function readRunLog(slug, lines = 60) {
   }
 }
 
-export async function startAgentRun(slug) {
-  const channel = await getChannel(slug);
+export async function startAgentRun(slug, model) {
+  let channel = await getChannel(slug);
   if (!(await isOpen(slug))) throw new Error(`通道尚未打开: ${slug}`);
   if (["merged", "published"].includes(channel.state)) {
     throw new Error("已合并或已发布的通道不再启动改稿");
   }
+  if (model !== undefined) channel = await setChannelModel(slug, model);
   const prev = await latestRun(slug);
   if (prev?.status === "running" && pidAlive(prev.pid)) {
     throw new Error("已有 Agent 在运行，等它结束再启动");
@@ -537,6 +835,7 @@ export async function startAgentRun(slug) {
     slug,
     status: "starting",
     pid: null,
+    model: channel.model ?? null,
     startedAt: now(),
     endedAt: null,
     exitCode: null,

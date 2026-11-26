@@ -5,6 +5,7 @@ import {
   channelStatus,
   latestRun,
   listChannels,
+  listReviewModels,
   readArticle,
   readFeedback,
   readRunLog,
@@ -31,12 +32,13 @@ export async function loadHub() {
 }
 
 export async function loadArticlePage(slug: string) {
-  const [status, article, feedback, run, runLog] = await Promise.all([
+  const [status, article, feedback, run, runLog, models] = await Promise.all([
     channelStatus(slug),
     readArticle(slug),
     readFeedback(slug),
     latestRun(slug),
     readRunLog(slug, 60),
+    listReviewModels(),
   ]);
   const parsed = parseFrontmatter(article.markdown, { frontmatter: "remove" });
   const renderer = await rendererPromise;
@@ -60,6 +62,7 @@ export async function loadArticlePage(slug: string) {
     feedback,
     run,
     runLog,
+    models,
     hasInteractive: existsSync(sourceInteractivePath(slug)),
   };
 }
