@@ -706,6 +706,18 @@ export async function setState(slug, state) {
   if (state === "merged") ch.mergedAt = now();
   if (state === "published") ch.publishedAt = now();
   await writeManifest(manifest);
+  if (state === "published") {
+    // 归档在 detached 子进程里跑：杀进程、搬几十 MB 日志都不能拖住发布本身
+    try {
+      // 调用者会话 id 必须在这里算：detached 子进程的祖先链不经过 qodercli
+      const { scheduleArchive, callerSessionId } = await import("./archive.mjs");
+      scheduleArchive(slug, { excludeSessionId: callerSessionId() }).catch((error) =>
+        console.error(`[archive] ${slug}: ${error.message}`),
+      );
+    } catch (error) {
+      console.error(`[archive] ${slug}: ${error.message}`);
+    }
+  }
   return ch;
 }
 

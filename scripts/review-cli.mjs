@@ -37,7 +37,11 @@ function usage() {
   reply <slug> <text>     以 agent 身份追加通道消息
   resolve <slug> <id>     标记反馈已解决
   state <slug> <state>    pending|reviewing|changes_requested|approved|merged|published
-  merge <slug>            合并到 main 并执行 pnpm build（不 push）`);
+  merge <slug>            合并到 main 并执行 pnpm build（不 push）
+  archive <slug> [--dry-run] [--force]
+                         归档已发布文章的 qodercli 会话到 articles/.history/<slug>/，并关闭其进程与 tmux 窗口
+  archive --published [--dry-run]
+                         扫描全部 published 通道，归档尚未完成或会话仍存活的`);
 }
 
 async function readStdin() {
@@ -47,6 +51,21 @@ async function readStdin() {
 }
 
 async function main() {
+  if (cmd === "archive") {
+    const { archiveArticle, archivePublished } = await import("../review/archive.mjs");
+    const flags = args.filter((a) => a.startsWith("--"));
+    const opts = { dryRun: flags.includes("--dry-run"), force: flags.includes("--force") };
+    const results = flags.includes("--published")
+      ? await archivePublished(opts)
+      : [await archiveArticle(args.find((a) => !a.startsWith("--")), opts)];
+    console.log(JSON.stringify(results, null, 2));
+    const softFailure = results.some(
+      (r) => r.error || (r.warnings?.length && !r.killed?.length && !r.skipped),
+    );
+    if (softFailure) process.exitCode = 2;
+    return;
+  }
+
   if (!cmd || cmd === "-h" || cmd === "--help") return usage();
 
   if (cmd === "list") {
