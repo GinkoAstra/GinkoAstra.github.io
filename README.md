@@ -1,64 +1,139 @@
-# ASTRA — 黑洞星图个人博客
+<div align="center">
 
-科幻终端档案风格的静态博客:**Astro SSG + Three.js**,构建期全量预渲染,GitHub Actions 推送即部署到 Pages。
+# ASTRA
 
-首页即场景:黑洞视界 = 永恒归档核心(落入的信息永不丢失),三座黄道星座(射手座=开源项目 / 天秤座=数学笔记 / 白羊座=技术分享)相位锁定公转,符号流逐颗点亮新星。点击星座 → 全场螺旋坠入视界 → 进入分区。
+**A black-hole star-chart blog. Static, pre-rendered, built with Astro and Three.js.**
 
-## 常用命令
+[![Live](https://img.shields.io/badge/live-ginkoastra.github.io-22c55e?logo=firefox&logoColor=white)](https://ginkoastra.github.io)
+[![Astro](https://img.shields.io/badge/Astro-7.x-8B5CF6?logo=astro&logoColor=white)](https://astro.build)
+[![Three.js](https://img.shields.io/badge/Three.js-0.186-000000?logo=threedotjs&logoColor=white)](https://threejs.org)
+[![KaTeX](https://img.shields.io/badge/Math-KaTeX-1F2328?logo=latex&logoColor=white)](https://katex.org)
+[![Deploy](https://img.shields.io/badge/deploy-GitHub%20Actions-181717?logo=githubactions&logoColor=white)](.github/workflows/deploy.yml)
 
-```bash
-pnpm install        # 安装依赖
-pnpm dev        # 本地开发(热更新)
-pnpm build      # 构建到 dist/
-pnpm preview    # 预览构建产物
-```
+</div>
 
-## 目录结构
+---
 
-```
-├── src/
-│   ├── config/site.ts        # 站点唯一事实来源:站名/标语/页脚/状态条/分区定义
-│   ├── content.config.ts     # posts 内容集合(zod 校验 frontmatter)
-│   ├── content/posts/*.md    # 文章(带 frontmatter)
-│   ├── data/about.md         # 关于页
-│   ├── layouts/BaseLayout.astro
-│   ├── components/           # PostCard / SectionHead / BlackHoleScene
-│   ├── pages/                # index / [section] / post/[slug] / about
-│   ├── scene/scene3d.js      # 黑洞场景引擎(纯 three,与框架无关)
-│   ├── scripts/              # 主题切换 / 转场 / 列表过滤
-│   └── styles/global.css
-├── public/                   # 原样复制的静态文件(.nojekyll)
-├── astro.config.mjs          # SITE_URL / BASE_PATH 环境变量控制部署目标
-└── .github/workflows/        # push main → 自动构建部署 Pages
-```
+The home page is the scene. A black hole event horizon sits at the center as the archive core: whatever falls in is never lost. Three zodiac constellations orbit it in phase lock, each one a content section, while a stream of symbols lights up new stars one at a time. Click a constellation and the whole field spirals into the horizon, then lands on that section.
 
-## 写作与维护
+| Area | Detail |
+| --- | --- |
+| Rendering | Astro static output, every page pre-rendered at build time, zero client JS unless a page asks for it |
+| Scene | Hand-written Three.js engine (`src/scene/`), no React, no wrapper library |
+| Sections | Sagittarius for open-source deep dives, Libra for math notes, Aries for tech notes |
+| Writing | Markdown with YAML frontmatter, `$...$` math via KaTeX, build-time syntax highlighting |
+| Review | A local review console with per-article channels, worktrees and an agent feedback loop |
+| Deploy | Push to `main`, GitHub Actions builds and publishes to GitHub Pages |
 
-- **新文章**:在 `src/content/posts/` 加 `.md`,frontmatter 必填 `title / date / category / tags / summary`(category ∈ project | tech | math),公式用 `$...$` / `$$...$$`,代码高亮构建期完成。
-- **插图**:图片与文章同目录存放(命名带 slug 前缀,如 `my-post-chart.png`),正文用相对路径 `![说明](./my-post-chart.png)`。构建时自动转 WebP、内容哈希、注入宽高(无布局抖动)与懒加载。**不要**放 `public/` 或用绝对路径(项目页部署有 base 前缀会失效);`public/` 只放不需要处理的全站资产。
-- **内嵌交互页**:frontmatter 设 `interactive: true`,正文单独一行写 `:::interactive` 嵌入整页,或 `:::interactive <element-id>` 只嵌 `interactive.html` 里该 id 的块(如 `:::interactive calc-card`);iframe 高度随内容自适应,标题栏附「全屏打开」链接。
-- **改站点信息**:只改 `src/config/site.ts`(导航、页脚、状态条、首页节点全部由它生成)。
-- **新分区**:`site.ts` 的 `CATEGORY` 加一条 → 导航/路由/列表页自动生成;再到 `src/scene/scene3d.js` 加对应星座组与符号列表(文件内有维护注释)。
-
-## 本地评审工作流(review channels)
-
-29 篇源码分析来自 `../Reseach/OpenSource/articles`。导入后每篇是一个评审通道,首次开始评审/保存时才创建 `review/<slug>` 分支与 worktree(放在仓库外 `../Blog-review/worktrees/`,避免 Vite 监听重启)。
+## Quick start
 
 ```bash
-pnpm review:import             # 从源目录导入/刷新 29 个通道(幂等,保留状态)
-pnpm dev --port 4321           # 打开 http://localhost:4321/review
+pnpm install
+pnpm dev          # http://localhost:4321
+pnpm build        # static site in dist/
+pnpm preview      # serve the build output
 ```
 
-- 评审台只在 `astro dev` 存在;`pnpm build` 不生成 `/review` 页面。
-- 右侧通道写入 `.review/feedback/<slug>.jsonl`;选中正文文字会自动填入引用。
-- Markdown 编辑器 `Ctrl/⌘+S` 保存并自动提交到 `review/<slug>`。
-- Agent 用 `pnpm review pending` 看未解决反馈,`pnpm review reply/resolve` 回写通道。
-- 批准后由 Agent 执行 `pnpm review merge <slug>`(本地合并 + 构建);**push 必须再次人工确认**。
+Node 22.22+ and pnpm 7+ are required by Astro 7. Everything runs locally; no services or API keys.
 
-目录约定:`.review/` 是本地状态(gitignored);分支内容 = `src/content/posts/<slug>.md` + `public/interactive/<slug>.html`。
+## Project layout
 
-## 部署
+```
+src/
+  config/site.ts          Single source of truth: site name, nav, footer, sections
+  content.config.ts       Posts collection with Zod-validated frontmatter
+  content/posts/*.md      Articles
+  data/about.md           About page
+  layouts/                BaseLayout.astro
+  components/             PostCard, SectionHead, BlackHoleScene
+  pages/                  index, [section], post/[slug], about, review
+  scene/                  scene3d.js (engine) and boot.js
+  scripts/                Theme toggle, page transitions, list filters
+  lib/                    Shared helpers
+  styles/global.css       Design tokens and base styles
+public/                   Copied verbatim (site icons, interactive pages, .nojekyll)
+review/                   Review console: channels, worktrees, merge logic
+scripts/                  review-import, review-cli, review-run-agent
+markdown.config.mjs       Remark/rehype pipeline, :::interactive blocks
+astro.config.mjs          SITE_URL and base path
+.github/workflows/        deploy.yml: push to main -> Pages
+```
 
-1. 仓库 **Settings → Pages**:Source 选 **GitHub Actions**。
-2. push 到 `main`,工作流自动构建部署。
-3. 用户页(`<user>.github.io`)零配置;项目页仓库由 `withastro/action` 自动注入 `base` 路径。
+## Writing
+
+### Posts
+
+Add a `.md` file to `src/content/posts/`. Required frontmatter:
+
+```yaml
+---
+title: Post title
+date: 2026-01-01
+category: tech        # project | tech | math
+tags: [tag-a, tag-b]
+summary: One or two sentences shown on cards.
+---
+```
+
+Math uses `$...$` inline and `$$...$$` display blocks. Code highlighting happens at build time.
+
+### Images
+
+Keep images next to the post, prefixed with the slug (`my-post-chart.png`), and reference them relatively:
+
+```markdown
+![Description](./my-post-chart.png)
+```
+
+The build pipeline converts them to WebP, content-hashes the filename, injects width and height to avoid layout shift, and lazy-loads them. Do not put article images in `public/` or use absolute paths: project pages are served under a base path and the links break. `public/` is only for site-wide assets that need no processing.
+
+### Interactive pages
+
+Set `interactive: true` in frontmatter and place a marker on its own line:
+
+```markdown
+:::interactive              # embed the whole interactive.html
+:::interactive calc-card    # embed only the block with id="calc-card"
+```
+
+The page lives at `public/interactive/<slug>.html`. It is inlined as an iframe whose height adapts to its content, with an "open full screen" link in the title bar.
+
+### Site config
+
+Navigation, footer, status bar and the home-page star field are all generated from `src/config/site.ts`. To add a section, add an entry to `CATEGORY` there; routes and list pages follow automatically. Then register the matching constellation and symbol list in `src/scene/scene3d.js` (maintenance notes are inline).
+
+## Review console
+
+Articles that come from external drafts go through a local review console. Each article is a channel with its own feedback thread; a `review/<slug>` branch and worktree are created only when review actually starts, under `../Blog-review/worktrees/` so Vite does not restart on every save.
+
+```bash
+pnpm review:import           # import or refresh channels (idempotent, keeps state)
+pnpm dev --port 4321         # open http://localhost:4321/review
+```
+
+The console exists only under `astro dev`. `pnpm build` never emits `/review`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm review list` | List every channel and its state |
+| `pnpm review pending` | Print unresolved feedback as JSON |
+| `pnpm review status <slug>` | Channel details as JSON |
+| `pnpm review open <slug>` | Create the `review/<slug>` branch and worktree |
+| `pnpm review where <slug>` | Print worktree and article paths |
+| `pnpm review save <slug> <file\|->` | Overwrite the article from a file or stdin, auto-commits |
+| `pnpm review sync <slug>` | Three-way merge edits from `.review/sources` into the worktree |
+| `pnpm review commit <slug> [msg]` | Commit current worktree changes |
+| `pnpm review reply <slug> <text>` | Append a channel message as the agent |
+| `pnpm review resolve <slug> <id>` | Mark a feedback item as resolved |
+| `pnpm review state <slug> <state>` | `pending` `reviewing` `changes_requested` `approved` `merged` `published` |
+| `pnpm review merge <slug>` | Merge into `main` and run `pnpm build`. Never pushes. |
+
+In the browser, selecting text in the article pre-fills it as a quote in the feedback box, and `Ctrl/⌘+S` in the editor saves and commits to `review/<slug>`. Pushing after a merge always requires a separate human confirmation.
+
+`.review/` holds local state and is gitignored. Branch content is exactly two things: `src/content/posts/<slug>.md` and `public/interactive/<slug>.html`.
+
+## Deployment
+
+1. Repository **Settings -> Pages**: set Source to **GitHub Actions**.
+2. Push to `main`. `deploy.yml` builds and publishes.
+3. User pages (`<user>.github.io`) need no configuration. For project pages, `withastro/action` injects the base path automatically; override with `SITE_URL` if needed.
